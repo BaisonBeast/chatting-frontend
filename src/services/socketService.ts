@@ -1,6 +1,7 @@
+import useChatStore from "@/store/useStore";
 import { io, Socket } from "socket.io-client";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
 
 let socket: Socket | null = null;
 
@@ -9,7 +10,11 @@ export const connectSocket = (userEmail: string): Socket => {
         socket = io(API_URL, {
             path: "/socket.io",
             withCredentials: true,
-            transports: ["websocket", "polling"],
+            transports: ["websocket"],
+            auth: (done) => {
+                // Read the active account again on every handshake, including reconnects.
+                done({ token: useChatStore.getState().user?.token });
+            },
             autoConnect: false,
             reconnection: true,
             reconnectionAttempts: Infinity,
