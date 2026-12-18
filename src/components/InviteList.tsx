@@ -39,6 +39,7 @@ const InviteList = () => {
         if (!socket) return;
 
         socket.on("newInvite", (inviteData: Invite) => {
+            setinviteIsOpen(true);
             setInviteList((prevList) => [...prevList, inviteData]);
             toast({
                 title: "New Invite",
@@ -160,29 +161,13 @@ const InviteList = () => {
                 onOpenChange={setinviteIsOpen}
                 className="w-full"
             >
-                <CollapsibleTrigger asChild>
-                    <div className="p-5 w-full bg-slate-50 cursor-pointer text-xl flex justify-between font-semibold">
-                        Invite's
-                        <div className="flex gap-2 items-center">
-                            {inviteList.length > 0 && (
-                                <p className="bg-red-300 rounded-full pl-2 pr-2">
-                                    {inviteList.length}
-                                </p>
-                            )}
-                            {inviteIsOpen ? (
-                                <IoIosArrowUp />
-                            ) : (
-                                <IoIosArrowDown />
-                            )}
-                        </div>
-                    </div>
-                </CollapsibleTrigger>
+                <CollapsibleTrigger className="section-title">Invitations <span>{inviteList.length}</span><IoIosArrowDown/></CollapsibleTrigger>
                 <CollapsibleContent>
                     {inviteList.length > 0 ? (
                         inviteList.map((invite, indx) => (
                             <div
-                                key={invite._id}
-                                className="flex items-center justify-between px-4 py-2 bg-gray-100 rounded-md border-b-2 border-sky-50 hover:bg-gray-200"
+                                key={invite.email}
+                                className="person justify-between"
                             >
                                 <div className="flex items-center">
                                     <Avatar>
@@ -207,7 +192,7 @@ const InviteList = () => {
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <button
-                                        className="p-1 text-green-600 hover:bg-green-100 rounded-full"
+                                        title="Accept invite" className="p-1 text-green-600 hover:bg-green-100 rounded-full"
                                         onClick={() =>
                                             handleAcceptInvite(invite.email)
                                         }
@@ -215,7 +200,7 @@ const InviteList = () => {
                                         <FiCheck className="w-5 h-5" />
                                     </button>
                                     <button
-                                        className="p-1 text-red-600 hover:bg-red-100 rounded-full"
+                                        title="Reject invite" className="p-1 text-red-600 hover:bg-red-100 rounded-full"
                                         onClick={() =>
                                             handleRejectInvite(invite.email)
                                         }
@@ -226,8 +211,8 @@ const InviteList = () => {
                             </div>
                         ))
                     ) : (
-                        <p className="text-gray-600 bg-slate-200 pt-3 pb-3 pl-3">
-                            Please add friends to start chtting...
+                        <p className="no-results">
+                            No pending invitations
                         </p>
                     )}
                 </CollapsibleContent>

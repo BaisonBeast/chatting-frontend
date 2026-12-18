@@ -1,3 +1,7 @@
+import { Fragment } from "react";
+import moment from "moment";
+import type { Message } from "@/interfaces/message.interface";
+import { usePartner } from "@/hooks/usePartner";
 import "../css/ChatArea.css";
 import { BsThreeDotsVertical } from "react-icons/bs";
 import { IoIosAttach } from "react-icons/io";
@@ -21,7 +25,7 @@ import SingleMessage from "./SingleMessage";
 import BlankChatArea from "./BlankChatArea";
 import useSpeechToText from "react-hook-speech-to-text";
 import { backgroundColors } from "./UpdateUser";
-import { FileVideo, MoreVertical, Paperclip, Trash2, Video, File, Image } from "lucide-react";
+import { Mountain,Smile,Mic,MicOff,ArrowLeft,ArrowUp, FileVideo, MoreVertical, Paperclip, Trash2, Video, File, Image } from "lucide-react";
 import { API_ROUTES } from "@/utils/ApiRoutes";
 import VideoCall, {type Call, type Signal} from "./VideoCall";
 import ConfirmationDialog from "./ConfirmationDialog";
@@ -43,9 +47,19 @@ const ChatArea = () => {
         onlineUsers
     } = useChatStore();
     const [showCrossIcon, setShowCrossIcon] = useState(false);
-    const [newMessage, setNewMessage] = useState("");
+    const chatId:string=(selectedChatType==="chat"?chatList[selectedChat]?.id:groupList[selectedChat]?._id) || "";
+    const {drafts,writeDraft,remember}=useChatStore();
+    const newMessage=drafts[chatId] || "";
+    const setNewMessage=(value:string|((old:string)=>string))=>writeDraft(chatId,value);
+    const [wallpaper,setWallpaper]=useState(()=>localStorage.getItem("chizzel-wallpaper")!=="off");
+    const [loaded,setLoaded]=useState("");
+    const [failed,setFailed]=useState(false);
+    const [retry,setRetry]=useState(0);
+    const openPartner=usePartner();
+    const isPartner=user?.guest && selectedChatType==="chat" && chatList[selectedChat]?.participant.email==="demo_"+user.email;
+    const connectedPartner=isPartner && onlineUsers.includes("demo_"+user?.email);
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-    const [chatId, setChatId] = useState("");
+
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [suggestionsToShow, setSuggestionsToShow] = useState<string[]>([]);
     const { isRecording, results, startSpeechToText, stopSpeechToText } =
@@ -93,82 +107,66 @@ const ChatArea = () => {
     },[socket,call]);
 
     useEffect(() => {
-        if (containerRef.current) {
-            containerRef.current.scrollTop = containerRef.current.scrollHeight;
-        }
+        const list=containerRef.current;
+        if(list && chatId) list.scrollTop=list.scrollHeight;
+    }, [messages.length,chatId,loaded]);
 
-    }, [messages]);
-
-    useEffect(() => {
-        if (selectedChat !== -1) {
-            if (selectedChatType === "chat" && chatList[selectedChat]) {
-                setChatId(chatList[selectedChat].id);
-            } else if (selectedChatType === "group" && groupList[selectedChat]) {
-                setChatId(groupList[selectedChat]._id);
-            }
-        }
-    }, [selectedChat, selectedChatType, chatList, groupList]);
-
-    useEffect(() => {
-        if (chatId !== "") {
-            fetchMessages();
-        }
-    }, [chatId]);
+    useEffect(()=>{
+        setShowEmojiPicker(false);
+        setShowCrossIcon(false);
+        setShowDeleteConfirm(false);
+        setSelectedFile(null);
+        setSuggestionsToShow([]);
+        setFailed(false);
+        setLoaded("");
+        setMessages([]);
+        if (!chatId) return;
+        const controller=new AbortController();
+        axios.get(API_ROUTES.MESSAGES.ALL_MESSAGES+"/"+chatId,{signal:controller.signal})
+            .then(({data})=>{
+                if(controller.signal.aborted)return;
+                const history:Message[]=data.data;
+                // Events can arrive while the history request is in flight.
+                const known=new Set(history.map(m=>m._id));
+                const incoming=useChatStore.getState().messages.filter(m=>!known.has(m._id));
+                const list=[...history,...incoming];
+                setMessages(list);
+                remember(chatId,list.at(-1),false);
+                setLoaded(chatId);
+            }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});
+        return ()=>controller.abort();
+    },[chatId,retry]);
 
     useEffect(() => {
         if (!socket) return;
-
-        socket.on("newMessage", (data) => {
-            if (data.chatId === chatId) {
-                addMessage(data.message);
+        const receive=({chatId:id,message}:{chatId:string;message:Message})=>{
+            remember(id,message,id!==chatId && message.senderEmail!==user?.email);
+            if(id===chatId && !useChatStore.getState().messages.some(m=>m._id===message._id))addMessage(message);
+        };
+        const remove=(data:{message:string;chatId:string})=>{
+            toast({title:"Chat removed",description:data.message});
+            const state=useChatStore.getState();
+            const index=state.chatList.findIndex(item=>item.id===data.chatId);
+            removeChat(data.chatId);
+            if(state.selectedChatType==="chat" && index>=0){
+                if(data.chatId===chatId)setSelectedChat(-1);
+                else if(index<state.selectedChat)setSelectedChat(state.selectedChat-1);
             }
-        });
-
-        socket.on("removeChat", (data) => {
-            toast({
-                title: "Chat removed",
-                description: `${data.message}`,
-            });
-            const chatId = data.chatId;
-            removeChat(chatId);
-            setSelectedChat(-1);
-        });
-
-        return () => {
-            if (socket) {
-                socket.off("newMessage");
-                socket.off("removeChat");
-
-                socket.emit("leaveChat");
-            }
+        };
+        socket.on("newMessage",receive);
+        socket.on("removeChat",remove);
+        return ()=>{
+            socket.off("newMessage",receive);
+            socket.off("removeChat",remove);
         };
     }, [socket, chatId]);
 
-    const fetchMessages = async () => {
-        try {
-            const fetchedMessages = await axios.get(
-                `${API_ROUTES.MESSAGES.ALL_MESSAGES}/${chatId}`
-            );
-            setMessages(fetchedMessages.data.data);
-        } catch (err: any) {
-            if (err.response && err.response.data) {
-                const { message } = err.response.data;
-
-                toast({
-                    title: "Please try again",
-                    description: `${message}`,
-                });
-            }
-            console.error(err);
-        }
-    };
-
     const handleSendMessage = async (
-        e: React.KeyboardEvent<HTMLTextAreaElement>
+        e?: React.KeyboardEvent<HTMLTextAreaElement>
     ) => {
-        if (e.key === "Enter" && selectedChat !== -1) {
-            e.preventDefault();
-            if (newMessage?.trim()) {
+        if ((!e || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) && selectedChat !== -1) {
+            e?.preventDefault();
+            if (chatId && newMessage?.trim()) {
                 const messageData = {
                     message: newMessage,
                     loggedInUser: user?.email,
@@ -182,6 +180,7 @@ const ChatArea = () => {
                         messageData
                     );
                 } catch (err: any) {
+                    setNewMessage(current=>current ? newMessage+"\n"+current : newMessage);
                     if (err.response && err.response.data) {
                         const { message } = err.response.data;
 
@@ -201,7 +200,7 @@ const ChatArea = () => {
         }
     };
 
-    const last = messages[messages.length-1];
+    const last = loaded===chatId ? messages[messages.length-1] : undefined;
     useEffect(() => {
         setSuggestionsToShow([]);
         const draft = newMessage.trim();
@@ -379,13 +378,13 @@ const ChatArea = () => {
     };
 
     return (
-        <div className="w-3/4 h-screen flex flex-col relative">
+        <div className="conversation" data-active={selectedChat!==-1} data-scene={wallpaper && !!chatId}>
             {call && <VideoCall call={call} onEnd={()=>setCall(null)} />}
-            <nav className="flex items-center justify-between p-2 bg-white shadow-md border-b border-gray-100">
-                <div className="flex items-center space-x-4">
-                    <div className="flex items-center space-x-4">
-                        <div className="flex items-center space-x-4">
-                            <Avatar className="w-12 h-12 border-2 border-emerald-100 shadow-sm">
+            {selectedChat!==-1 && <nav className="chat-head">
+                <div className="flex items-center gap-3 min-w-0">
+                    <button className="back" aria-label="Back to messages" onClick={()=>{setSelectedChat(-1);setMessages([])}}><ArrowLeft size={20}/></button>
+                    <div className="min-w-0"><div className="flex items-center gap-3 min-w-0">
+                            <Avatar className="w-10 h-10">
                                 <AvatarImage
                                     src={
                                         selectedChat !== -1
@@ -406,8 +405,8 @@ const ChatArea = () => {
                                 </AvatarFallback>
                             </Avatar>
 
-                            <div>
-                                <h2 className="text-xl font-bold text-emerald-800 tracking-tight">
+                            <div className="min-w-0">
+                                <h2 className="text-base font-bold truncate">
                                     {selectedChat !== -1
                                         ? selectedChatType === "chat"
                                             ? chatList[selectedChat]?.participant.username
@@ -417,7 +416,7 @@ const ChatArea = () => {
                                 <p className="text-xs text-gray-500">
                                     {selectedChat !== -1
                                         ? selectedChatType === "chat"
-                                            ? onlineUsers.includes(chatList[selectedChat].participant.email) ? "🟢 Active now" : "Offline"
+                                            ? onlineUsers.includes(chatList[selectedChat]?.participant.email) ? "Active now" : "Offline"
                                             : `${groupList[selectedChat]?.participants?.length || 0} members`
                                         : "Default channel"}
                                 </p>
@@ -427,7 +426,11 @@ const ChatArea = () => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center gap-1">
+                    <button title="Chat wallpaper" aria-pressed={wallpaper} onClick={()=>{
+                        localStorage.setItem("chizzel-wallpaper",wallpaper?"off":"on");
+                        setWallpaper(!wallpaper);
+                    }}><Mountain size={20}/></button>
                     {selectedChat !== -1 && selectedChatType === "chat" && (
                         <button
                             onClick={() => {
@@ -444,48 +447,9 @@ const ChatArea = () => {
                         </button>
                     )}
 
-                    {/* Attachment Popover */}
-                    {selectedChat !== -1 ? (
+                    {selectedChatType === "chat" ? (
                         <Popover>
-                            <PopoverTrigger className="rounded-full p-2 hover:bg-gray-100 transition-colors group">
-                                <Paperclip
-                                    size={22}
-                                    className="text-gray-600 group-hover:text-emerald-600 transition-colors"
-                                />
-                            </PopoverTrigger>
-                            <PopoverContent
-                                align="end"
-                                className="w-64 bg-white shadow-xl rounded-xl border-none p-2"
-                            >
-                                <PopoverClose className="w-full">
-                                    {[
-                                        { icon: Image, label: "Attach Photo", type: "image" as const },
-                                        { icon: FileVideo, label: "Attach Video", type: "video" as const },
-                                        { icon: File, label: "Attach File", type: "file" as const },
-                                    ].map((item, index) => (
-                                        <button
-                                            key={index}
-                                            onClick={() => handleFileSelect(item.type)}
-                                            className="w-full flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100 cursor-pointer transition-colors"
-                                        >
-                                            <item.icon className="w-5 h-5 text-gray-600" />
-                                            <span className="text-sm text-gray-700">
-                                                {item.label}
-                                            </span>
-                                        </button>
-                                    ))}
-                                </PopoverClose>
-                            </PopoverContent>
-                        </Popover>
-                    ) : (
-                        <div className="rounded-full p-2 opacity-50 cursor-not-allowed">
-                            <Paperclip size={22} className="text-gray-400" />
-                        </div>
-                    )}
-
-                    {selectedChat !== -1 ? (
-                        <Popover>
-                            <PopoverTrigger className="rounded-full p-2 hover:bg-gray-100 transition-colors group">
+                            <PopoverTrigger title="Chat options" className="rounded-full p-2 hover:bg-gray-100 transition-colors group">
                                 <MoreVertical
                                     size={22}
                                     className="text-gray-600 group-hover:text-emerald-600 transition-colors"
@@ -511,39 +475,77 @@ const ChatArea = () => {
                                 </PopoverClose>
                             </PopoverContent>
                         </Popover>
-                    ) : (
-                        <div className="rounded-full p-2 opacity-50 cursor-not-allowed">
-                            <MoreVertical size={22} className="text-gray-400" />
-                        </div>
-                    )}
+                    ) : null}
                 </div>
-            </nav>
-            <div
-                className={`flex flex-col flex-grow overflow-y-auto ${backgroundColors[user?.background as number] || "bg-slate-50"
-                    }`}
+            </nav>}
+            {isPartner && messages.length>0 && !connectedPartner &&
+                <button className="partner-link" onClick={openPartner}>Open test partner ↗</button>}
+            <div className="history" data-tint={user?.background}
                 ref={containerRef}
             >
                 {selectedChat !== -1 ? (
-                    messages?.map((message, id) => {
-                        return (
-                            <SingleMessage message={message} id={id} key={message._id} />
-                        );
+                    failed ? <div className="start-thread">Couldn’t load messages<button onClick={()=>setRetry(n=>n+1)}>Retry</button></div> :
+                    loaded!==chatId ? <div className="loading-thread" role="status">Loading messages…</div> :
+                    !messages.length ? <div className="start-thread">
+                        <h2>{isPartner?"Say hello.":"Start the conversation"}</h2>
+                        {isPartner && <p>{connectedPartner?"Your test partner is online. Switch tabs to reply.":"Open a second tab to try both sides of a chat or call."}</p>}
+                        {isPartner && !connectedPartner && <button className="open-second" onClick={openPartner}>Open test partner</button>}
+                    </div> : messages.map((message, id) => {
+                        const date=moment(message.createdAt);
+                        const newDay=!id || !date.isSame(messages[id-1].createdAt,"day");
+                        return <Fragment key={message._id}>
+                            {newDay && <div className="day-label"><time>{date.calendar(null,{sameDay:"[Today]",lastDay:"[Yesterday]",lastWeek:"dddd",sameElse:"D MMM YYYY"})}</time></div>}
+                            <SingleMessage message={message} id={id}/>
+                        </Fragment>;
                     })
                 ) : (
                     <BlankChatArea />
                 )}
             </div>
             {selectedChat !== -1 && (
-                <footer className="flex gap-3 rounded items-center relative pl-2 pr-2 bg-slate-100">
-                    <MdOutlineEmojiEmotions
-                        className="cursor-pointer"
-                        size={25}
-                        color="black"
-                        onClick={() => {
-                            setShowEmojiPicker((prev) => !prev);
-                            setShowCrossIcon((prev) => !prev);
-                        }}
-                    />
+                <footer className="composer">
+                    {/* Attachment Popover */}
+                    {selectedChat !== -1 ? (
+                        <Popover>
+                            <PopoverTrigger title="Attach" className="rounded-full p-2 hover:bg-gray-100 transition-colors group">
+                                <Paperclip
+                                    size={22}
+                                    className="text-gray-600 group-hover:text-emerald-600 transition-colors"
+                                />
+                            </PopoverTrigger>
+                            <PopoverContent
+                                align="end"
+                                className="w-64 bg-white shadow-xl rounded-xl border-none p-2"
+                            >
+                                <div>
+                                    {[
+                                        { icon: Image, label: "Attach Photo", type: "image" as const },
+                                        { icon: FileVideo, label: "Attach Video", type: "video" as const },
+                                        { icon: File, label: "Attach File", type: "file" as const },
+                                    ].map((item, index) => (
+                                        <PopoverClose asChild key={index}><button
+                                            onClick={() => handleFileSelect(item.type)}
+                                            className="w-full flex items-center space-x-3 p-2 rounded-md hover:bg-gray-100 cursor-pointer transition-colors"
+                                        >
+                                            <item.icon className="w-5 h-5 text-gray-600" />
+                                            <span className="text-sm text-gray-700">
+                                                {item.label}
+                                            </span>
+                                        </button></PopoverClose>
+                                    ))}
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                    ) : (
+                        <div className="rounded-full p-2 opacity-50 cursor-not-allowed">
+                            <Paperclip size={22} className="text-gray-400" />
+                        </div>
+                    )}
+
+                    <button className="icon-tool" aria-label="Emoji" aria-expanded={showEmojiPicker}
+                        onClick={()=>{setShowEmojiPicker(!showEmojiPicker);setShowCrossIcon(!showEmojiPicker)}}>
+                        <Smile size={20}/>
+                    </button>
                     <div className="emoji-container">
                         {showCrossIcon && (
                             <AiOutlineClose
@@ -569,85 +571,19 @@ const ChatArea = () => {
                             />
                         )}
                     </div>
-                    <div
-                        className="
-                            left-0 
-                            right-0 
-                            overflow-x-auto 
-                            whitespace-nowrap 
-                            py-2 
-                            px-4 
-                            shadow-sm 
-                            z-10
-                            absolute
-                            bottom-20
-                        "
-                        style={{
-                            scrollbarWidth: "none",
-                            msOverflowStyle: "none",
-                        }}
-                    >
-                        <div className="flex items-center space-x-2 overflow-x-auto">
-                            {suggestionsToShow.map(
-                                (suggestion: string, index) =>
-                                    suggestion?.length > 0 && (
-                                        <div
-                                            key={index}
-                                            onClick={() => {
-                                                setNewMessage(
-                                                    newMessage.trimEnd() + (newMessage.trim() ? " " : "") + suggestion
-                                                );
-                                                inputRef?.current?.focus();
-                                            }}
-                                            className="
-                px-3 
-                py-1 
-                text-sm 
-                bg-blue-100 
-                text-blue-800 
-                rounded-full 
-                cursor-pointer 
-                hover:bg-blue-200 
-                transition-colors 
-                duration-200 
-                flex-shrink-0
-                shadow-sm
-                hover:shadow-md
-                active:scale-95
-              "
-                                        >
-                                            {suggestion}
-                                        </div>
-                                    )
-                            )}
-                        </div>
-                    </div>
-                    <textarea
-                        className="bg-slate-50  outline-none p-2 text-xl rounded flex-wrap w-full resize-none tracking-wider"
-                        placeholder="Enter message"
-                        value={newMessage}
-                        onChange={(e) => {
-                            setNewMessage(e.target.value);
-                        }}
-                        onKeyDown={handleSendMessage}
-                        ref={inputRef}
-                        autoFocus
-                    />
-                    {isRecording ? (
-                        <CiMicrophoneOff
-                            className="cursor-pointer"
-                            size={25}
-                            color="red"
-                            onClick={handleStopSpeech}
-                        />
-                    ) : (
-                        <CiMicrophoneOn
-                            className="cursor-pointer"
-                            size={25}
-                            color="black"
-                            onClick={startSpeechToText}
-                        />
-                    )}
+                    {!!suggestionsToShow.length && <div className="suggestions">
+                        {suggestionsToShow.map((suggestion,index)=><button key={index} onClick={()=>{
+                            setNewMessage(newMessage.trimEnd()+(newMessage.trim()?" ":"")+suggestion);
+                            inputRef.current?.focus();
+                        }}>{suggestion}</button>)}
+                    </div>}
+                    <textarea rows={1} placeholder="Write a message…" aria-label="Message" value={newMessage}
+                        onChange={e=>setNewMessage(e.target.value)} onKeyDown={handleSendMessage} ref={inputRef} />
+                    <button className="icon-tool" aria-label={isRecording?"Stop dictation":"Dictate message"}
+                        onClick={isRecording?handleStopSpeech:()=>startSpeechToText()}>
+                        {isRecording?<MicOff size={20} color="tomato"/>:<Mic size={20}/>}
+                    </button>
+                    <button className="send" aria-label="Send message" onClick={()=>handleSendMessage()} disabled={!newMessage.trim()}><ArrowUp size={20}/></button>
                 </footer>
             )}
 

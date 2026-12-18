@@ -238,7 +238,7 @@ const UpdateUser = ({
                             </div>
                         </div>
 
-                        {!user?.email?.startsWith("demo_") && <Recovery settings />}
+                        {!user?.guest && !user?.email?.startsWith("demo_") && <Recovery settings />}
                         <SheetFooter className="mt-8">
                             <Button
                                 onClick={handleUpdate}

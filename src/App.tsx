@@ -1,4 +1,3 @@
-import "./App.css";
 import Login from "./pages/Login";
 import { Route, Routes, Navigate } from "react-router-dom";
 import useChatStore from "./store/useStore";

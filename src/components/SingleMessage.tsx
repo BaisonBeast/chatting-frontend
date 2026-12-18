@@ -34,28 +34,19 @@ interface SingleMessageProps {
 const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
     const { toast } = useToast();
 
-    const { user, chatList, selectedChat, editMessage } =
+    const { user, chatList, selectedChat, editMessage, groupList, selectedChatType } =
         useChatStore();
     const [isHovered, setIsHovered] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Calculate days ago
-    const calculateDaysAgo = (isoDate: string) => {
-        const pastDate = new Date(isoDate);
-        const currentDate = new Date();
-        const differenceInMs = currentDate.getTime() - pastDate.getTime();
-        return Math.floor(differenceInMs / (24 * 60 * 60 * 1000));
-    };
-
-    const day = calculateDaysAgo(message.updatedAt);
+    const sender=selectedChatType==="group" && groupList[selectedChat]?.participants?.find(
+        (p:{email:string})=>p.email===message.senderEmail
+    )?.username;
 
     // Determine message styling based on sender
     const isOwnMessage = message.senderEmail === user?.email;
-    const messageStyles = isOwnMessage
-        ? "bg-blue-50 border-blue-200 text-blue-900 self-end rounded-bl-2xl"
-        : "bg-green-50 border-green-200 text-green-900 self-start rounded-br-2xl";
-
+    const messageStyles = isOwnMessage ? "mine" : "theirs";
     // Handle message delete
     const handleDeleteMessage = () => {
         setShowDeleteConfirm(true);
@@ -129,15 +120,9 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
 
     // Render timestamp
     const renderTimestamp = () => {
-        const timeFormat = `${day === 0
-            ? "Today at"
-            : day === 1
-                ? "Yesterday at"
-                : `${day} days ago at`
-            } ${moment(message.updatedAt).format("LT")}`;
-
+        const timeFormat=moment(message.createdAt).format("HH:mm");
         return (
-            <span className="text-xs text-gray-500 mt-1 block text-right">
+            <span className="stamp">
                 {message.isEdited && !message.isDeleted && "Edited · "}{timeFormat}
             </span>
         );
@@ -146,17 +131,11 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
     return (
         <div
             key={id}
-            className={`
-        relative max-w-md w-full mx-4 my-3 p-4 
-        border-2 ${messageStyles}
-        transition-all duration-300 ease-in-out
-        shadow-md hover:shadow-lg 
-        group
-      `}
+            className={`bubble ${messageStyles}`}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
-            {/* Message Content */}
+            {sender && !isOwnMessage && <strong className="sender-name">{sender}</strong>}
             <div className="relative">
                 {message.isDeleted ? (
                     <div className="flex items-center text-red-500">
@@ -197,7 +176,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
                                 </div>
                             </div>
                         ) : (
-                            draft === null ? <p className="text-base font-medium break-words whitespace-pre-wrap">{message.message}</p> :
+                            draft === null ? <p className="break-words whitespace-pre-wrap">{message.message}</p> :
                             <form onSubmit={e=>{e.preventDefault();saveEdit();}}>
                                 <textarea aria-label="Edit message" autoFocus value={draft} maxLength={16000}
                                     className="w-full rounded border p-2" onChange={e=>setDraft(e.target.value)}

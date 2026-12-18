@@ -1,3 +1,4 @@
+import ThreadRow from "./ThreadRow";
 import React, { useEffect, useState } from "react";
 import {
     Collapsible,
@@ -6,11 +7,8 @@ import {
 } from "@/components/ui/collapsible";
 import useChatStore from "@/store/useStore";
 import axios from "@/services/api";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { IoIosArrowDown } from "react-icons/io";
-import { IoIosArrowUp } from "react-icons/io";
-import moment from "moment";
 import { SingleChat } from "@/interfaces/chat.interface";
 import { useSocket } from "@/context/SocketContext";
 import { API_ROUTES } from "@/utils/ApiRoutes";
@@ -23,12 +21,10 @@ interface ChatListProps {
 const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
     const {
         user,
-        setSelectedChat,
-        selectedChat,
+        onlineUsers,
         chatList,
         setChatList,
         addChat,
-        setSelectedChatType,
         isChatListOpen,
         setChatListOpen,
     } = useChatStore();
@@ -62,6 +58,7 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
             };
 
             addChat(newChatExtract);
+            setChatListOpen(true);
             toast({
                 title: "Chat Added",
                 description: `${data.message}`,
@@ -74,29 +71,10 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
     }, [socket, user]);
 
     const filteredChats = chatList.filter((chat) =>
-        chat.participant.username
+        (chat.participant.username+" "+chat.participant.email)
             .toLowerCase()
             .includes(searchTerm.toLowerCase())
     );
-
-    function getInitials(name?: string) {
-        if (!name) {
-            return "";
-        }
-        const words = name?.trim().split(/\s+/);
-        if (words.length === 1) {
-            return words[0].charAt(0).toUpperCase();
-        }
-        if (words.length > 2) {
-            return (
-                words[0].charAt(0).toUpperCase() +
-                words[1].charAt(0).toUpperCase()
-            );
-        }
-        return (
-            words[0].charAt(0).toUpperCase() + words[1].charAt(0).toUpperCase()
-        );
-    }
 
     function getOtherParticipants(
         chatArray: any[],
@@ -131,7 +109,7 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
                 resp.data.data,
                 user?.email as string
             );
-            console.log(result);
+
             setChatList(result);
         } catch (err) {
             toast({
@@ -141,87 +119,13 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
         }
     };
 
-    return (
-        <div className="w-full">
-            <Collapsible open={isChatListOpen} onOpenChange={setChatListOpen}>
-                <CollapsibleTrigger asChild>
-                    <div className="p-5 bg-slate-50 cursor-pointer text-xl flex justify-between font-semibold">
-                        Chat's
-                        <div className="flex gap-2 items-center">
-                            {chatList.length > 0 && (
-                                <span className="bg-red-300 text-black text-sm px-2 py-0.5 rounded-full font-bold">
-                                    {chatList.length}
-                                </span>
-                            )}
-                            {isChatListOpen ? <IoIosArrowUp /> : <IoIosArrowDown />}
-                        </div>
-                    </div>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    {filteredChats.length > 0 ? (
-                        filteredChats.map((chat, indx) => {
-                            return (
-                                <div
-                                    key={chat.id}
-                                    className="flex items-center justify-between px-4 py-2 border-b-2 border-sky-50 bg-gray-100 rounded-md cursor-pointer hover:bg-gray-200"
-                                    onClick={() => {
-                                        setSelectedChat(indx);
-                                        setSelectedChatType("chat");
-                                    }}
-                                    style={{
-                                        background: `${selectedChat === indx
-                                            ? "#E5E7EB"
-                                            : ""
-                                            }`,
-                                    }}
-                                >
-                                    <div className="flex items-center">
-                                        <Avatar>
-                                            {chat.participant.profilePic ? (
-                                                <AvatarImage
-                                                    src={
-                                                        chat.participant
-                                                            .profilePic
-                                                    }
-                                                    alt={
-                                                        chat.participant
-                                                            .username
-                                                    }
-                                                />
-                                            ) : (
-                                                <AvatarFallback>
-                                                    {getInitials(
-                                                        chat.participant
-                                                            .username
-                                                    )}
-                                                </AvatarFallback>
-                                            )}
-                                        </Avatar>
-                                        <span className="ml-2 font-medium">
-                                            {chat.participant.username.length >
-                                                20
-                                                ? chat.participant.username.slice(
-                                                    0,
-                                                    20
-                                                ) + "..."
-                                                : chat.participant.username}
-                                        </span>
-                                    </div>
-                                    <div className="space-x-2">
-                                        {moment(chat.updatedAt).format("LT")}
-                                    </div>
-                                </div>
-                            );
-                        })
-                    ) : (
-                        <p className="text-gray-600 bg-slate-200 pt-3 pb-3 pl-3">
-                            Please add friends to start chtting...
-                        </p>
-                    )}
-                </CollapsibleContent>
-            </Collapsible>
-        </div>
-    );
+    return <Collapsible open={!!searchTerm || isChatListOpen} onOpenChange={setChatListOpen}>
+        <CollapsibleTrigger className="section-title">Chats <span>{filteredChats.length}</span><IoIosArrowDown/></CollapsibleTrigger>
+        <CollapsibleContent>
+            {filteredChats.map(chat=><ThreadRow key={chat.id} id={chat.id} index={chatList.indexOf(chat)}
+                title={chat.participant.username} photo={chat.participant.profilePic} online={onlineUsers.includes(chat.participant.email)}/>)}
+            {!filteredChats.length && <p className="no-results">{searchTerm?"No matching chats":"No conversations yet"}</p>}
+        </CollapsibleContent>
+    </Collapsible>;
 };
-
 export default ChatList;

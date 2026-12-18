@@ -1,4 +1,5 @@
-import "../css/Sidebar.css";
+import {usePartner} from "@/hooks/usePartner";
+import { Brand, ThemeSwitch } from "./Atmosphere";
 import { CiSearch } from "react-icons/ci";
 import {
     Popover,
@@ -43,7 +44,7 @@ const Sidebar = () => {
 
     const handleInvite = async () => {
         if (inviteEmail === "") {
-            toast({ title: "Pleaes enter the email whome you want to invite" });
+            toast({ title: "Enter an email address to send an invite." });
             return;
         }
         if (inviteEmail === user?.email) {
@@ -79,9 +80,10 @@ const Sidebar = () => {
         }
     };
 
+    const openPartner=usePartner();
     const handleLogout = () => {
         setUser(null);
-        localStorage.removeItem("user");
+
     };
 
     function getInitials(name?: string) {
@@ -104,42 +106,14 @@ const Sidebar = () => {
     }
 
     return (
-        <div className="w-1/4 min-w-[320px] h-screen flex flex-col">
-            {/* Navbar */}
-            <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-200 shadow-sm">
-                <div className="flex w-full items-center justify-between px-4 py-3 max-w-7xl mx-auto">
-                    {/* User Profile */}
-                    <Sheet>
-                        <SheetTrigger asChild>
-                            <div className="flex items-center space-x-2 cursor-pointer group min-w-0" onClick={() => setUpdateProfileOpen(true)}>
-                                <Avatar className="transition-all group-hover:scale-110 flex-shrink-0">
-                                    <AvatarImage
-                                        src={user?.profilePic}
-                                        alt={user?.username}
-                                        className="object-cover"
-                                    />
-                                    <AvatarFallback className="bg-blue-500 text-white">
-                                        {getInitials(user?.username)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div className="hidden md:block min-w-0">
-                                    <p className="text-sm font-semibold truncate">
-                                        {user?.username}
-                                    </p>
-                                    <p className="text-xs text-gray-500 truncate">
-                                        {user?.email}
-                                    </p>
-                                </div>
-                            </div>
-                        </SheetTrigger>
-                        <UpdateUser
-                            updateProfileOpen={updateProfileOpen}
-                            setUpdateProfileOpen={setUpdateProfileOpen}
-                        />
-                    </Sheet>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center space-x-1 flex-shrink-0">
+        <aside className="rail">
+            <header><Brand/><ThemeSwitch/></header>
+            {user?.guest && <div className="guest-banner">
+                <strong>Guest session</strong>
+                <button onClick={openPartner}>Open test partner <Monitor size={15}/></button>
+            </div>}
+            <div className="rail-tools">
+                <h1>Messages</h1>
                         <CreateGroupModal
                             isOpen={isCreateGroupOpen}
                             onClose={() => setIsCreateGroupOpen(false)}
@@ -151,16 +125,16 @@ const Sidebar = () => {
                             title="Create Group"
                         >
                             <Users
-                                size={24}
+                                size={20}
                                 className="text-gray-600 group-hover:text-blue-500 transition-colors"
                             />
                         </button>
 
                         {/* Invite Friend Popover */}
                         <Popover open={isInviteOpen} onOpenChange={setInviteOpen}>
-                            <PopoverTrigger className="hover:bg-gray-100 p-2 rounded-full transition-colors group">
+                            <PopoverTrigger title="Invite a friend" className="hover:bg-gray-100 p-2 rounded-full transition-colors group">
                                 <UserPlus
-                                    size={24}
+                                    size={20}
                                     className="text-gray-600 group-hover:text-blue-500 transition-colors"
                                 />
                             </PopoverTrigger>
@@ -208,9 +182,27 @@ const Sidebar = () => {
                             </PopoverContent>
                         </Popover>
 
+
+            </div>
+            <label className="lookup"><CiSearch size={21}/>
+                <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={searchTerm}
+                    onChange={e=>setSearchTerm(e.target.value)}/>
+            </label>
+            <div className="directory">
+                <ChatList searchTerm={searchTerm}/>
+                <GroupList searchTerm={searchTerm}/>
+                <InviteList/>
+            </div>
+
+            <footer>
+                <button className="profile" onClick={()=>setUpdateProfileOpen(true)}>
+                    <Avatar><AvatarImage src={user?.profilePic} alt=""/><AvatarFallback>{getInitials(user?.username)}</AvatarFallback></Avatar>
+                    <span className="min-w-0"><strong className="block truncate">{user?.username}</strong><small className="block truncate">{user?.guest?"Edit guest profile":user?.email}</small></span>
+                </button>
+                <UpdateUser updateProfileOpen={updateProfileOpen} setUpdateProfileOpen={setUpdateProfileOpen}/>
                         {/* More Options Popover */}
                         <Popover>
-                            <PopoverTrigger className="hover:bg-gray-100 p-2 rounded-full transition-colors group">
+                            <PopoverTrigger title="Account menu" className="hover:bg-gray-100 p-2 rounded-full transition-colors group">
                                 <MoreVertical
                                     size={24}
                                     className="text-gray-600 group-hover:text-blue-500 transition-colors"
@@ -234,42 +226,10 @@ const Sidebar = () => {
                                         />
                                         Settings
                                     </div>
-                                    <div
-                                        className="
-                    flex items-center px-4 py-2 
-                    hover:bg-gray-100 cursor-pointer 
-                    transition-colors group
-                  "
-                                        onClick={async () => {
-                                            if (!user) return;
-                                            try {
-                                                const resp = await axios.post(API_ROUTES.AUTH.DEMO_USER, {
-                                                    email: user.email,
-                                                });
-                                                const demoUser = resp.data.data;
-                                                const dataStr = encodeURIComponent(JSON.stringify(demoUser));
-                                                const width = 1000;
-                                                const height = 800;
-                                                const left = window.screen.width / 2 - width / 2;
-                                                const top = window.screen.height / 2 - height / 2;
-
-                                                window.open(
-                                                    `/?simulator=true&data=${dataStr}`,
-                                                    "Simulator",
-                                                    `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=yes`
-                                                );
-                                            } catch (err) {
-                                                console.error("Failed to start simulator", err);
-                                                toast({ title: "Failed to start simulator" });
-                                            }
-                                        }}
-                                    >
-                                        <Monitor
-                                            size={20}
-                                            className="mr-3 text-gray-500 group-hover:text-blue-500"
-                                        />
-                                        Simulator
-                                    </div>
+                                    {!user?.email.startsWith("demo_") && <button
+                                        className="flex items-center px-4 py-2 hover:bg-gray-100 w-full" onClick={openPartner}>
+                                        <Monitor size={20} className="mr-3"/>Simulator
+                                    </button>}
                                     <div
                                         className="
                     flex items-center px-4 py-2 
@@ -288,34 +248,9 @@ const Sidebar = () => {
                                 </div>
                             </PopoverContent>
                         </Popover>
-                    </div>
-                </div>
-            </nav>
 
-            {/* Search */}
-            <div className="bg-slate-600 w-full relative h-12 border-b-2">
-                <CiSearch className="absolute text-2xl top-3 left-2" />
-                <input
-                    className="border-none outline-none h-full w-full pl-8 text-lg"
-                    type="text"
-                    placeholder="Search"
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    value={searchTerm}
-                />
-            </div>
-
-            <div className="flex flex-col flex-grow overflow-y-auto">
-                {/* Invite List */}
-                <InviteList />
-
-                {/* Chat List */}
-                <ChatList searchTerm={searchTerm} />
-
-                {/* Group List */}
-                <GroupList />
-            </div>
-        </div>
+            </footer>
+        </aside>
     );
 };
-
 export default Sidebar;
