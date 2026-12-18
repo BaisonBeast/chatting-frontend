@@ -1,3 +1,4 @@
+import { Recovery } from "@/components/Recovery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -145,9 +146,7 @@ export default function Login() {
                                 />
                             </div>
                             <div className="flex justify-end mt-1">
-                                <button className="text-xs text-blue-600 hover:text-blue-800 font-medium">
-                                    Forgot password?
-                                </button>
+                                <Recovery initialEmail={email} onReset={address=>{setEmail(address);setPassword("");}} />
                             </div>
                         </div>
                     </CardContent>

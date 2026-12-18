@@ -23,7 +23,7 @@ import useSpeechToText from "react-hook-speech-to-text";
 import { backgroundColors } from "./UpdateUser";
 import { FileVideo, MoreVertical, Paperclip, Trash2, Video, File, Image } from "lucide-react";
 import { API_ROUTES } from "@/utils/ApiRoutes";
-import VideoCall from "./VideoCall";
+import VideoCall, {type Call, type Signal} from "./VideoCall";
 import ConfirmationDialog from "./ConfirmationDialog";
 
 
@@ -47,7 +47,7 @@ const ChatArea = () => {
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [chatId, setChatId] = useState("");
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const [suggestionsToShow, setSuggestionsToShow] = useState([]);
+    const [suggestionsToShow, setSuggestionsToShow] = useState<string[]>([]);
     const { isRecording, results, startSpeechToText, stopSpeechToText } =
         useSpeechToText({
             continuous: true,
@@ -65,14 +65,38 @@ const ChatArea = () => {
     const [isDeleting, setIsDeleting] = useState(false);
 
     // Video Call State
-    const [inCall, setInCall] = useState(false);
-    const [incomingCall, setIncomingCall] = useState<{ signal: any; from: string; name: string } | null>(null);
+    const [call,setCall] = useState<Call | null>(null);
+    useEffect(()=>{
+        if (!socket) return;
+        const ring=({kind,from,name,id}:Signal)=>{
+            if (kind!=="ring") return;
+            if (call) {
+                if (call.id!==id) socket.emit("rtc",{to:from,kind:"busy",id});
+                return;
+            }
+            setCall({peer:from,name,id,incoming:true});
+        };
+        const edited=({messageId,newMessage}:{messageId:string;newMessage:string})=>
+            useChatStore.getState().editMessage(messageId,newMessage);
+        const deleted=({messageId}:{messageId:string})=>useChatStore.getState().deleteMessage(messageId);
+        const liked=({messageId,email}:{messageId:string;email:string})=>useChatStore.getState().addLike(messageId,email);
+        socket.on("rtc",ring);
+        socket.on("Message Edited",edited);
+        socket.on("deleteMessage",deleted);
+        socket.on("likemessage",liked);
+        return ()=>{
+            socket.off("rtc",ring);
+            socket.off("Message Edited",edited);
+            socket.off("deleteMessage",deleted);
+            socket.off("likemessage",liked);
+        };
+    },[socket,call]);
 
     useEffect(() => {
         if (containerRef.current) {
             containerRef.current.scrollTop = containerRef.current.scrollHeight;
         }
-        handleFetchAutoComplete();
+
     }, [messages]);
 
     useEffect(() => {
@@ -110,42 +134,15 @@ const ChatArea = () => {
             setSelectedChat(-1);
         });
 
-        socket.on("callUser", (data) => {
-            // Only accept call if we are not already in one? or just show notification
-            setIncomingCall({ signal: data.signal, from: data.from, name: data.name });
-            setInCall(true); // Open the video call interface immediately with "Incoming" state
-        });
-
         return () => {
             if (socket) {
                 socket.off("newMessage");
                 socket.off("removeChat");
-                socket.off("callUser");
+
                 socket.emit("leaveChat");
             }
         };
     }, [socket, chatId]);
-
-    const handleFetchSuggestions = async () => {
-        if (!newMessage?.trim()) return;
-        try {
-            const resp = await axios.get(
-                `${API_ROUTES.CHAT.CHAT_SUGGESTION}?textContent=${newMessage}`
-            );
-            setSuggestionsToShow(resp.data.split(","));
-        } catch (err: any) {
-            if (err.response && err.response.data) {
-                const { message } = err.response.data;
-
-                console.error("Suggestion fetch failed:", message);
-
-            } else {
-                console.error("Suggestion fetch error");
-
-            }
-            console.error(err);
-        }
-    };
 
     const fetchMessages = async () => {
         try {
@@ -204,15 +201,24 @@ const ChatArea = () => {
         }
     };
 
+    const last = messages[messages.length-1];
     useEffect(() => {
-        const debounceTimer = setTimeout(() => {
-            if (newMessage?.trim()) {
-                handleFetchSuggestions();
+        setSuggestionsToShow([]);
+        const draft = newMessage.trim();
+        const textContent = draft || (last?.messageType==="text" && !last.isDeleted && last.senderEmail!==user?.email ? last.message : "");
+        if (!textContent || selectedChat<0) return;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            try {
+                const route = draft ? API_ROUTES.CHAT.CHAT_SUGGESTION : API_ROUTES.CHAT.REPLY_SUGGESTION;
+                const {data} = await axios.post(route,{textContent:textContent.slice(-400)},{signal:controller.signal});
+                if (!controller.signal.aborted) setSuggestionsToShow(data.split(",").map((s:string)=>s.trim()));
+            } catch {
+                if (!controller.signal.aborted) setSuggestionsToShow([]);
             }
-        }, 1500);
-
-        return () => clearTimeout(debounceTimer);
-    }, [newMessage]);
+        }, draft ? 1500 : 350);
+        return () => { clearTimeout(timer); controller.abort(); };
+    }, [newMessage, last?.message, last?.senderEmail, last?.messageType, last?.isDeleted, selectedChat, chatId, user?.email]);
 
     const handleFileSelect = (type: "image" | "video" | "file") => {
         setFileType(type);
@@ -220,13 +226,13 @@ const ChatArea = () => {
             // Set accept attribute based on type
             switch (type) {
                 case "image":
-                    fileInputRef.current.accept = "image/*";
+                    fileInputRef.current.accept = "image/jpeg,image/png,image/webp,image/gif";
                     break;
                 case "video":
-                    fileInputRef.current.accept = "video/*";
+                    fileInputRef.current.accept = "video/mp4,video/webm";
                     break;
                 default:
-                    fileInputRef.current.accept = "*"; // generic file
+                    fileInputRef.current.accept = ".txt,.pdf,text/plain,application/pdf";
                     break;
             }
             fileInputRef.current.click();
@@ -295,25 +301,6 @@ const ChatArea = () => {
             console.error(err);
         } finally {
             setIsUploading(false);
-        }
-    };
-
-    const handleFetchAutoComplete = async () => {
-        if (messages.length === 0) return;
-        try {
-            const resp = await axios.get(
-                `${API_ROUTES.CHAT.REPLY_SUGGESTION}?textContent=${messages[messages.length - 1].message
-                }`
-            );
-            setSuggestionsToShow(resp.data.split(","));
-        } catch (err: any) {
-            if (err.response && err.response.data) {
-                const { message } = err.response.data;
-                console.error(message);
-            } else {
-                console.error("Something went wrong");
-            }
-            console.error(err);
         }
     };
 
@@ -393,20 +380,7 @@ const ChatArea = () => {
 
     return (
         <div className="w-3/4 h-screen flex flex-col relative">
-            {inCall && user && selectedChat !== -1 && selectedChatType === "chat" && (
-                <VideoCall
-                    chatIds={{
-                        currentUserId: user.email!,
-                        chatPartnerId: chatList[selectedChat].participant.email
-                    }}
-                    onEndCall={() => {
-                        setInCall(false);
-                        setIncomingCall(null);
-                    }}
-                    incomingCall={incomingCall ? incomingCall : undefined}
-                    isIncomingCall={!!incomingCall}
-                />
-            )}
+            {call && <VideoCall call={call} onEnd={()=>setCall(null)} />}
             <nav className="flex items-center justify-between p-2 bg-white shadow-md border-b border-gray-100">
                 <div className="flex items-center space-x-4">
                     <div className="flex items-center space-x-4">
@@ -457,8 +431,8 @@ const ChatArea = () => {
                     {selectedChat !== -1 && selectedChatType === "chat" && (
                         <button
                             onClick={() => {
-                                setIncomingCall(null); // Ensure we are caller
-                                setInCall(true);
+                                const participant=chatList[selectedChat].participant;
+                                setCall({id:crypto.randomUUID(),peer:participant.email,name:participant.username,incoming:false});
                             }}
                             className="rounded-full p-2 hover:bg-emerald-50 transition-colors group"
                             title="Video Call"
@@ -552,7 +526,7 @@ const ChatArea = () => {
                 {selectedChat !== -1 ? (
                     messages?.map((message, id) => {
                         return (
-                            <SingleMessage message={message} id={id} key={id} />
+                            <SingleMessage message={message} id={id} key={message._id} />
                         );
                     })
                 ) : (
@@ -621,7 +595,7 @@ const ChatArea = () => {
                                             key={index}
                                             onClick={() => {
                                                 setNewMessage(
-                                                    newMessage + suggestion
+                                                    newMessage.trimEnd() + (newMessage.trim() ? " " : "") + suggestion
                                                 );
                                                 inputRef?.current?.focus();
                                             }}

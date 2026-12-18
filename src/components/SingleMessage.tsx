@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
     Popover,
     PopoverContent,
@@ -19,7 +19,7 @@ import {
 import ConfirmationDialog from "./ConfirmationDialog";
 import moment from "moment";
 import axios from "@/services/api";
-import { useSocket } from "@/context/SocketContext";
+
 import { useToast } from "@/hooks/use-toast";
 import useChatStore from "@/store/useStore";
 import { Message } from "@/interfaces/message.interface";
@@ -33,8 +33,8 @@ interface SingleMessageProps {
 
 const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
     const { toast } = useToast();
-    const { socket } = useSocket();
-    const { user, chatList, selectedChat, addLike, deleteMessage } =
+
+    const { user, chatList, selectedChat, editMessage } =
         useChatStore();
     const [isHovered, setIsHovered] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -68,7 +68,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
                 data: {
                     loggedUserEmail: user?.email,
                     otherSideUserEmail:
-                        chatList[selectedChat].participant.email,
+                        chatList[selectedChat]?.participant.email,
                 },
             });
             setShowDeleteConfirm(false);
@@ -95,7 +95,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
             await axios.post(`/api/messages/likeMessage`, {
                 messageId: message._id,
                 likeGivenUserEmail: user?.email,
-                otherSideUserEmail: chatList[selectedChat].participant.email,
+                otherSideUserEmail: chatList[selectedChat]?.participant.email,
             });
             toast({
                 title: "Message Liked",
@@ -110,31 +110,22 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
         }
     };
 
-    // Socket event listeners
-    useEffect(() => {
-        if (!socket) return;
-
-        const handleLikeMessage = (data: {
-            messageId: string;
-            email: string;
-        }) => {
-            addLike(data.messageId, data.email);
-        };
-
-        socket.on("deleteMessage", (data) => {
-            deleteMessage(data.messageId);
-        });
-        socket.removeAllListeners("likemessage");
-        socket.on("likemessage", handleLikeMessage);
-
-        return () => {
-            if (socket) {
-                socket.off("deleteMessage");
-                socket.off("likemessage", handleLikeMessage);
-                socket.emit("leaveChat");
-            }
-        };
-    }, [socket]);
+    const [draft, setDraft] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    async function saveEdit() {
+        if (!draft?.trim() || saving) return;
+        setSaving(true);
+        try {
+            const {data} = await axios.put("/api/messages/update/"+message._id,{
+                messageId:message._id, newMessage:draft.trim(),
+                otherSideUserEmail:chatList[selectedChat]?.participant.email,
+            });
+            editMessage(message._id, data.data.message);
+            setDraft(null);
+        } catch {
+            toast({title:"Could not save edit",description:"Please try again.",variant:"destructive"});
+        } finally { setSaving(false); }
+    }
 
     // Render timestamp
     const renderTimestamp = () => {
@@ -147,7 +138,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
 
         return (
             <span className="text-xs text-gray-500 mt-1 block text-right">
-                {timeFormat}
+                {message.isEdited && !message.isDeleted && "Edited · "}{timeFormat}
             </span>
         );
     };
@@ -192,7 +183,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
                             <div className="flex items-center space-x-3 bg-white/50 p-3 rounded-lg min-w-[200px] border border-gray-200">
                                 <FileIcon size={30} className="text-blue-500" />
                                 <div className="flex-1 overflow-hidden">
-                                    <p className="text-sm font-medium truncate w-full">Attachment</p>
+                                    <p className="text-sm font-medium truncate w-full">{message.fileName || "Attachment"}</p>
                                     <a
                                         href={message.message}
                                         target="_blank"
@@ -206,7 +197,17 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
                                 </div>
                             </div>
                         ) : (
-                            <p className="text-base font-medium">{message.message}</p>
+                            draft === null ? <p className="text-base font-medium break-words whitespace-pre-wrap">{message.message}</p> :
+                            <form onSubmit={e=>{e.preventDefault();saveEdit();}}>
+                                <textarea aria-label="Edit message" autoFocus value={draft} maxLength={16000}
+                                    className="w-full rounded border p-2" onChange={e=>setDraft(e.target.value)}
+                                    onKeyDown={e=>{if(e.key==="Escape" && !saving) setDraft(null);}} />
+                                <div className="flex justify-end gap-3">
+                                    <button type="button" disabled={saving} onClick={()=>setDraft(null)}>Cancel</button>
+                                    <button className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+                                        disabled={saving || !draft.trim() || draft.trim()===message.message}>Save edit</button>
+                                </div>
+                            </form>
                         )}
                     </>
                 )}
@@ -215,7 +216,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
                 {renderTimestamp()}
 
                 {/* Like Counter */}
-                {message.like.length > 0 && (
+                {!message.isDeleted && message.like.length > 0 && (
                     <div className="absolute bottom-[-15px] right-[-10px] flex items-center text-blue-600">
                         <ThumbsUp size={16} className="mr-1" />
                         <span className="text-xs">{message.like.length}</span>
@@ -226,14 +227,14 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
             {/* Action Menu */}
             {!message.isDeleted && (
                 <Popover>
-                    <PopoverTrigger
+                    <PopoverTrigger asChild
                         className={`
               absolute top-2 transition-opacity duration-300
               ${isHovered ? "opacity-100" : "opacity-0"}
               ${isOwnMessage ? "left-[-40px]" : "right-[-40px]"}
             `}
                     >
-                        <button className="hover:bg-gray-100 p-2 rounded-full">
+                        <button aria-label="Message actions" className="hover:bg-gray-100 p-2 rounded-full">
                             <MoreVertical size={20} className="text-gray-600" />
                         </button>
                     </PopoverTrigger>
@@ -245,37 +246,16 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
             `}
                     >
                         <div className="py-1">
-                            <PopoverClose className="w-full">
-                                {isOwnMessage && (
-                                    <>
-                                        <div className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center cursor-pointer">
-                                            <Edit2
-                                                size={16}
-                                                className="mr-2 text-blue-500"
-                                            />
-                                            Edit Message
-                                        </div>
-                                        <div
-                                            onClick={() =>
-                                                handleDeleteMessage()
-                                            }
-                                            className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center text-red-500 cursor-pointer"
-                                        >
-                                            <Trash2 size={16} className="mr-2" />
-                                            Delete Message
-                                        </div>
-                                    </>
-                                )}
-                                <div
-                                    onClick={handleLike}
-                                    className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center cursor-pointer"
-                                >
-                                    <ThumbsUp
-                                        size={16}
-                                        className="mr-2 text-blue-500"
-                                    />
-                                    Like Message
-                                </div>
+                            {isOwnMessage && message.messageType==="text" && <PopoverClose
+                                onClick={()=>setDraft(message.message)} className="w-full px-4 py-2 hover:bg-gray-100 flex items-center">
+                                <Edit2 size={16} className="mr-2 text-blue-500"/>Edit Message
+                            </PopoverClose>}
+                            {isOwnMessage && <PopoverClose onClick={handleDeleteMessage}
+                                className="w-full px-4 py-2 hover:bg-gray-100 flex items-center text-red-500">
+                                <Trash2 size={16} className="mr-2"/>Delete Message
+                            </PopoverClose>}
+                            <PopoverClose onClick={handleLike} className="w-full px-4 py-2 hover:bg-gray-100 flex items-center">
+                                <ThumbsUp size={16} className="mr-2 text-blue-500"/>Like Message
                             </PopoverClose>
                         </div>
                     </PopoverContent>

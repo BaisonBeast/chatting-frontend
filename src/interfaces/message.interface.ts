@@ -1,6 +1,7 @@
 export interface Message {
     senderEmail: string;
     message: string;
+    fileName?: string;
     messageType: string;
     isDeleted: boolean;
     isEdited: boolean;

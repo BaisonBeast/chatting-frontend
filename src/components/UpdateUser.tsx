@@ -1,3 +1,4 @@
+import { Recovery } from "./Recovery";
 import {
     SheetContent,
     SheetDescription,
@@ -131,7 +132,7 @@ const UpdateUser = ({
     return (
         <Sheet open={updateProfileOpen} onOpenChange={(open) => setUpdateProfileOpen(open)}>
             <SheetContent
-                className="w-[400px] sm:w-[540px] bg-white shadow-2xl rounded-l-2xl overflow-hidden"
+                className="w-[400px] sm:w-[540px] bg-white shadow-2xl rounded-l-2xl overflow-y-auto"
                 side="right"
             >
                 <div className="relative h-full">
@@ -237,6 +238,7 @@ const UpdateUser = ({
                             </div>
                         </div>
 
+                        {!user?.email?.startsWith("demo_") && <Recovery settings />}
                         <SheetFooter className="mt-8">
                             <Button
                                 onClick={handleUpdate}

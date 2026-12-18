@@ -24,6 +24,7 @@ interface ChatStore {
     setChatList: (chatList: SingleChat[]) => void;
     removeChat: (chatId: string) => void;
     addLike: (messageId: string, name: string) => void;
+    editMessage: (messageId: string, text: string) => void;
     deleteMessage: (messageId: string) => void;
     onlineUsers: string[];
     setOnlineUsers: (users: string[]) => void;
@@ -88,6 +89,10 @@ const useChatStore = create<ChatStore>((set) => ({
                     : message
             ),
         })),
+    editMessage: (id, text) => set(state=>({
+        messages: state.messages.map(m => m._id === id && !m.isDeleted
+            ? {...m, message: text, isEdited: true} : m),
+    })),
     deleteMessage: (messageId) =>
         set((state) => ({
             messages: state.messages.map((message) =>

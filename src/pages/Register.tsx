@@ -1,3 +1,4 @@
+import { SavedCode } from "@/components/Recovery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -32,6 +33,7 @@ export function Register() {
     const [previewImage, setPreviewImage] = useState<string | null>(null);
 
     const { toast } = useToast();
+    const [registration, setRegistration] = useState<{data: Parameters<typeof setUser>[0]; recoveryCode: string} | null>(null);
     const { setUser } = useChatStore();
     const navigate = useNavigate();
 
@@ -96,12 +98,8 @@ export function Register() {
                 formData
             );
             if (res.data.status === "SUCCESS") {
-                setUser(res.data.data);
-                toast({
-                    title: `${res.data.message}`,
-                    description: `Welcome ${res.data.data.username}`,
-                });
-                navigate("/");
+                setRegistration(res.data);
+                setPassword("");
             } else {
                 toast({
                     title: "Please try again..",
@@ -127,6 +125,15 @@ export function Register() {
             setLoading(false);
         }
     };
+
+    if (registration) return <main className="grid min-h-screen place-items-center bg-blue-50 p-4">
+        <div className="max-w-md rounded-xl bg-white p-6 shadow">
+            <SavedCode code={registration.recoveryCode} done={()=>{
+                setUser(registration.data);
+                navigate("/");
+            }}/>
+        </div>
+    </main>;
 
     return (
         <div className="w-screen h-screen flex justify-center items-center p-4 bg-gradient-to-br from-blue-50 to-purple-50">
