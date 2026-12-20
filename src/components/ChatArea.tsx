@@ -1,3 +1,4 @@
+import ChatTools, {appendIdea} from "./ChatTools";
 import { Fragment } from "react";
 import moment from "moment";
 import type { Message } from "@/interfaces/message.interface";
@@ -49,6 +50,20 @@ const ChatArea = () => {
     const [showCrossIcon, setShowCrossIcon] = useState(false);
     const chatId:string=(selectedChatType==="chat"?chatList[selectedChat]?.id:groupList[selectedChat]?._id) || "";
     const {drafts,writeDraft,remember}=useChatStore();
+    const starKey = "chizzel-stars:"+user?.email;
+    const storage = user?.guest ? sessionStorage : localStorage;
+    const [stars,setStars] = useState<Set<string>>(()=> {
+        try { return new Set(JSON.parse(storage.getItem(starKey) || "[]")) }
+        catch { return new Set<string>() }
+    });
+    function toggleStar(id:string) {
+        const next = new Set(stars);
+        if(next.has(id)) next.delete(id);
+        else next.add(id);
+        setStars(next);
+        try { storage.setItem(starKey,JSON.stringify([...next])) }
+        catch { toast({title:"Stars will only last until you leave this page."}) }
+    }
     const newMessage=drafts[chatId] || "";
     const setNewMessage=(value:string|((old:string)=>string))=>writeDraft(chatId,value);
     const [wallpaper,setWallpaper]=useState(()=>localStorage.getItem("chizzel-wallpaper")!=="off");
@@ -427,6 +442,11 @@ const ChatArea = () => {
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-1">
+                    <ChatTools key={chatId} messages={loaded===chatId ? messages : []} stars={stars} email={user?.email}
+                        insert={idea=>{
+                            setNewMessage(old=>appendIdea(old,idea));
+                            requestAnimationFrame(()=>inputRef.current?.focus());
+                        }}/>
                     <button title="Chat wallpaper" aria-pressed={wallpaper} onClick={()=>{
                         localStorage.setItem("chizzel-wallpaper",wallpaper?"off":"on");
                         setWallpaper(!wallpaper);
@@ -495,7 +515,7 @@ const ChatArea = () => {
                         const newDay=!id || !date.isSame(messages[id-1].createdAt,"day");
                         return <Fragment key={message._id}>
                             {newDay && <div className="day-label"><time>{date.calendar(null,{sameDay:"[Today]",lastDay:"[Yesterday]",lastWeek:"dddd",sameElse:"D MMM YYYY"})}</time></div>}
-                            <SingleMessage message={message} id={id}/>
+                            <SingleMessage message={message} id={id} starred={stars.has(message._id)} toggleStar={toggleStar}/>
                         </Fragment>;
                     })
                 ) : (

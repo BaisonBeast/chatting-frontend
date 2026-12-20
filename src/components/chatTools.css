@@ -1,0 +1,17 @@
+.chat-tools {border-radius:22px; max-height:92dvh; overflow:auto; padding:22px; grid-template-columns:minmax(0,1fr)}
+.chat-tools .tools-title {font:480 34px Newsreader,serif;letter-spacing:-.04em}
+.chat-tools .tools-note,.tool-results small,.tool-results p {color:var(--quiet)}
+.tools-row {display:flex;gap:4px;background:var(--wash);border-radius:20px;padding:4px}
+.tools-row button,.add-idea {display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:8px 0;border-radius:18px;font-size:13px;font-weight:700}
+.tools-row button:hover,.tool-results button:hover {background:var(--hint)}
+.tools-row button[aria-pressed=true],.add-idea {background:var(--ink);color:var(--paper)}
+.chat-tools input {border-radius:12px;border:1px solid var(--line);padding:10px 12px;min-width:0}
+.tool-results {max-height:40dvh;overflow:auto;font-size:14px}
+.tool-results button {width:100%;text-align:left;overflow-wrap:anywhere;padding:12px;border-radius:12px}
+.tool-results small {display:flex;align-items:center;gap:5px;margin-bottom:4px}
+.tool-results time {margin-left:auto;white-space:nowrap}
+.idea {padding:24px;background:var(--hint);border-radius:16px;font:450 24px/1.25 Newsreader,serif}
+.bubble[tabindex]:focus {outline:3px solid var(--accent);outline-offset:4px}
+.bubble .stamp svg {display:inline;vertical-align:middle;margin-right:5px}
+@media(max-width:520px){.chat-head>div:last-child{gap:0;flex-shrink:0}.chat-head h2{max-width:calc(100vw - 275px)}}
+@media(max-width:380px){.chat-head .w-10{display:none}.chat-head h2{max-width:calc(100vw - 223px)}}

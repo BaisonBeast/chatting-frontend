@@ -1,3 +1,4 @@
+import Games from "./Games";
 import {usePartner} from "@/hooks/usePartner";
 import { Brand, ThemeSwitch } from "./Atmosphere";
 import { CiSearch } from "react-icons/ci";
@@ -114,6 +115,7 @@ const Sidebar = () => {
             </div>}
             <div className="rail-tools">
                 <h1>Messages</h1>
+                <Games compact/>
                         <CreateGroupModal
                             isOpen={isCreateGroupOpen}
                             onClose={() => setIsCreateGroupOpen(false)}

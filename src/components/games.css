@@ -1,0 +1,22 @@
+.welcome .play-games {background:var(--panel); color:var(--ink)}
+.welcome .play-games:hover {background:var(--hint)}
+.arcade {max-height:92dvh; overflow:auto; border-radius:24px; padding:clamp(18px,4vw,30px)}
+.arcade .game-title {font:480 36px/1.1 Newsreader,serif; letter-spacing:-.04em}
+.arcade .game-hint {color:var(--quiet); margin-top:6px; line-height:1.5}
+.game-choice,.game-reset,.games-back {display:flex; align-items:center; gap:10px; font-weight:700}
+.game-choice {width:100%; padding:16px 0; border-top:1px solid var(--line); gap:16px}
+.game-choice svg:first-child {box-sizing:content-box; padding:13px; background:var(--hint); color:var(--accent); border-radius:16px}
+.game-choice:nth-child(2) svg:first-child {background:#e3e8f7; color:#465886}
+.game-choice:nth-child(3) svg:first-child {background:#f7e8ca; color:#805416}
+.game-choice svg:last-child {margin-left:auto}
+.game-choice:hover,.games-back {color:var(--accent)}
+.games-back,.game-reset,.arcade [role=status] {font-size:14px; justify-self:center}
+.games-back {justify-self:start}
+.game-reset {padding:11px 19px; border-radius:30px; background:var(--ink); color:var(--paper)}
+.tiles {display:grid; grid-template-columns:repeat(4,1fr); gap:7px; width:min(100%,320px,48dvh); justify-self:center}
+.tiles.thirds {grid-template-columns:repeat(3,1fr); font-size:32px}
+.tiles button {display:grid; place-items:center; aspect-ratio:1; background:var(--wash); border-radius:16%; font-weight:800}
+.tiles button:enabled:hover {box-shadow:inset 0 0 0 2px var(--accent)}
+.tiles button[data-lit=true] {background:var(--hint); color:var(--accent)}
+.lights button {color:var(--quiet)}
+.lights button[data-lit=true] {background:#ffda88; color:#674414}

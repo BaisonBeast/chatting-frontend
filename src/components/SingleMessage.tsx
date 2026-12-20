@@ -7,7 +7,7 @@ import {
 import { PopoverClose } from "@radix-ui/react-popover";
 import {
     MoreVertical,
-    Edit2,
+    Edit2, Star, Copy,
     Trash2,
     ThumbsUp,
     AlertTriangle,
@@ -29,9 +29,11 @@ import { Message } from "@/interfaces/message.interface";
 interface SingleMessageProps {
     message: Message;
     id: number;
+    starred:boolean;
+    toggleStar:(id:string)=>void;
 }
 
-const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
+const SingleMessage: React.FC<SingleMessageProps> = ({ message, id, starred, toggleStar }) => {
     const { toast } = useToast();
 
     const { user, chatList, selectedChat, editMessage, groupList, selectedChatType } =
@@ -123,6 +125,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
         const timeFormat=moment(message.createdAt).format("HH:mm");
         return (
             <span className="stamp">
+                {starred && !message.isDeleted && <Star aria-label="Starred" size={12} fill="currentColor"/>}
                 {message.isEdited && !message.isDeleted && "Edited · "}{timeFormat}
             </span>
         );
@@ -130,7 +133,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
 
     return (
         <div
-            key={id}
+            key={id} id={"message-"+message._id} tabIndex={-1}
             className={`bubble ${messageStyles}`}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -225,6 +228,13 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id }) => {
             `}
                     >
                         <div className="py-1">
+                            <PopoverClose onClick={()=>toggleStar(message._id)} className="w-full px-4 py-2 hover:bg-gray-100 flex items-center">
+                                <Star size={16} className="mr-2"/>{starred?"Remove star":"Star message"}
+                            </PopoverClose>
+                            {message.messageType==="text" && <PopoverClose className="w-full px-4 py-2 hover:bg-gray-100 flex items-center" onClick={async()=>{
+                                try { await navigator.clipboard.writeText(message.message); toast({title:"Message copied"}) }
+                                catch { toast({title:"Couldn’t copy. Select the text to copy it manually."}) }
+                            }}><Copy size={16} className="mr-2"/>Copy text</PopoverClose>}
                             {isOwnMessage && message.messageType==="text" && <PopoverClose
                                 onClick={()=>setDraft(message.message)} className="w-full px-4 py-2 hover:bg-gray-100 flex items-center">
                                 <Edit2 size={16} className="mr-2 text-blue-500"/>Edit Message
