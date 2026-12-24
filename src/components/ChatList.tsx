@@ -1,12 +1,12 @@
+import {DirectoryContent,useDirectory} from "./Loading";
 import ThreadRow from "./ThreadRow";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useCallback } from "react";
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import useChatStore from "@/store/useStore";
-import axios from "@/services/api";
 import { useToast } from "@/hooks/use-toast";
 import { IoIosArrowDown } from "react-icons/io";
 import { SingleChat } from "@/interfaces/chat.interface";
@@ -31,11 +31,10 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
     const { toast } = useToast();
     const { socket } = useSocket();
 
-    // Removed local chatIsOpen state
-
-    useEffect(() => {
-        fetchAllChatList();
-    }, []);
+    const receive = useCallback((items:any[])=>{
+        if(user?.email) setChatList(getOtherParticipants(items,user.email));
+    },[setChatList,user?.email]);
+    const request = useDirectory(API_ROUTES.CHAT.GET_ALL_CHATS,receive,user?.email);
 
     useEffect(() => {
         if (!socket) return;
@@ -98,33 +97,14 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
         });
     }
 
-    const fetchAllChatList = async () => {
-        try {
-            const resp = await axios.get(API_ROUTES.CHAT.GET_ALL_CHATS, {
-                params: {
-                    email: user?.email,
-                },
-            });
-            const result = getOtherParticipants(
-                resp.data.data,
-                user?.email as string
-            );
-
-            setChatList(result);
-        } catch (err) {
-            toast({
-                title: "Something went wrong",
-                description: "Please try again after some time...",
-            });
-        }
-    };
-
     return <Collapsible open={!!searchTerm || isChatListOpen} onOpenChange={setChatListOpen}>
-        <CollapsibleTrigger className="section-title">Chats <span>{filteredChats.length}</span><IoIosArrowDown/></CollapsibleTrigger>
+        <CollapsibleTrigger className="section-title">Chats {request.state==="ready" && <span>{filteredChats.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
         <CollapsibleContent>
+            <DirectoryContent {...request} label="chats" rows={4}>
             {filteredChats.map(chat=><ThreadRow key={chat.id} id={chat.id} index={chatList.indexOf(chat)}
                 title={chat.participant.username} photo={chat.participant.profilePic} online={onlineUsers.includes(chat.participant.email)}/>)}
             {!filteredChats.length && <p className="no-results">{searchTerm?"No matching chats":"No conversations yet"}</p>}
+            </DirectoryContent>
         </CollapsibleContent>
     </Collapsible>;
 };

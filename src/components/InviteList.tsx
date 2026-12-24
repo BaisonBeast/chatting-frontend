@@ -1,3 +1,4 @@
+import {DirectoryContent,useDirectory} from "./Loading";
 import { FiCheck, FiX } from "react-icons/fi";
 import {
     Collapsible,
@@ -31,9 +32,7 @@ const InviteList = () => {
     const [inviteIsOpen, setinviteIsOpen] = useState(false);
     const [inviteList, setInviteList] = useState<Invite[]>([]);
 
-    useEffect(() => {
-        fetchAllInviteList();
-    }, []);
+    const request = useDirectory<Invite>(API_ROUTES.CHAT.GET_ALL_INVITES,setInviteList,user?.email);
 
     useEffect(() => {
         if (!socket) return;
@@ -51,31 +50,6 @@ const InviteList = () => {
             socket.off("newInvite");
         };
     }, [socket]);
-
-    const fetchAllInviteList = async () => {
-        try {
-            const resp = await axios.get(API_ROUTES.CHAT.GET_ALL_INVITES, {
-                params: {
-                    email: user?.email,
-                },
-            });
-            setInviteList(resp.data.data);
-        } catch (err: any) {
-            if (err.response && err.response.data) {
-                const { message } = err.response.data;
-                toast({
-                    title: "Invalid credentials",
-                    description: `${message}`,
-                });
-            } else {
-                toast({
-                    title: "Something went wrong",
-                    description: "Please try again after some time...",
-                });
-            }
-            console.error(err);
-        }
-    };
 
     const filterInviteList = (email: string) => {
         const newInviteList = inviteList.filter(
@@ -161,15 +135,16 @@ const InviteList = () => {
                 onOpenChange={setinviteIsOpen}
                 className="w-full"
             >
-                <CollapsibleTrigger className="section-title">Invitations <span>{inviteList.length}</span><IoIosArrowDown/></CollapsibleTrigger>
+                <CollapsibleTrigger className="section-title">Invitations {request.state==="ready" && <span>{inviteList.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
                 <CollapsibleContent>
+            <DirectoryContent {...request} label="invitations" rows={2}>
                     {inviteList.length > 0 ? (
                         inviteList.map((invite, indx) => (
                             <div
                                 key={invite.email}
                                 className="person justify-between"
                             >
-                                <div className="flex items-center">
+                                <div className="flex items-center min-w-0">
                                     <Avatar>
                                         {invite.profilePic ? (
                                             <AvatarImage
@@ -182,13 +157,7 @@ const InviteList = () => {
                                             </AvatarFallback>
                                         )}
                                     </Avatar>
-                                    <span className="ml-2 font-medium">
-                                        {invite.username.length > 20
-                                            ? invite.username.slice(0, 25) +
-                                            "..."
-                                            : invite.username.slice(0, 25)
-                                        }
-                                    </span>
+                                    <span className="ml-2 font-medium truncate">{invite.username}</span>
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <button
@@ -215,7 +184,8 @@ const InviteList = () => {
                             No pending invitations
                         </p>
                     )}
-                </CollapsibleContent>
+                    </DirectoryContent>
+        </CollapsibleContent>
             </Collapsible>
         </div>
     );

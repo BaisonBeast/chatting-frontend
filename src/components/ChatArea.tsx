@@ -1,3 +1,4 @@
+import {ThreadSkeleton} from "./Loading";
 import ChatTools, {appendIdea} from "./ChatTools";
 import { Fragment } from "react";
 import moment from "moment";
@@ -505,7 +506,7 @@ const ChatArea = () => {
             >
                 {selectedChat !== -1 ? (
                     failed ? <div className="start-thread">Couldn’t load messages<button onClick={()=>setRetry(n=>n+1)}>Retry</button></div> :
-                    loaded!==chatId ? <div className="loading-thread" role="status">Loading messages…</div> :
+                    loaded!==chatId ? <ThreadSkeleton/> :
                     !messages.length ? <div className="start-thread">
                         <h2>{isPartner?"Say hello.":"Start the conversation"}</h2>
                         {isPartner && <p>{connectedPartner?"Your test partner is online. Switch tabs to reply.":"Open a second tab to try both sides of a chat or call."}</p>}
@@ -584,8 +585,8 @@ const ChatArea = () => {
                                     setShowEmojiPicker((prev) => !prev);
                                     setShowCrossIcon((prev) => !prev);
                                 }}
-                                height={350}
-                                width={300}
+                                height="min(350px, 60dvh)"
+                                width="min(320px, 100%)"
                                 className="cursor-pointer"
                                 skinTonesDisabled
                             />
