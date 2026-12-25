@@ -5,18 +5,7 @@ import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger} fr
 import type {Message} from "@/interfaces/message.interface"
 import "./chatTools.css"
 
-const prompts = [
-    "What song would play over the opening credits of your day?",
-    "If we opened a tiny café, what would our signature dish be?",
-    "What’s the last photo on your phone that made you laugh?",
-    "You get one free flight tomorrow. Where are you going?",
-    "What’s a completely useless skill you’re secretly great at?",
-    "Which childhood snack deserves a comeback?",
-    "What’s something you’d love to learn together?",
-    "If we swapped playlists for a week, what would surprise me?",
-    "What’s one small thing that made today better?",
-    "Would you rather explore the ocean floor or walk on the moon?"
-]
+import {nextPrompt} from "./prompts"
 
 export function appendIdea(old:string, idea:string) {
     return old.trim() ? old+"\n"+idea : idea
@@ -26,6 +15,7 @@ export function findMessages(messages:Message[], stars:Set<string>, filter:strin
     const term = query.trim().toLowerCase()
     return messages.filter(m => !m.isDeleted &&
         (filter !== "Starred" || stars.has(m._id)) &&
+        (filter !== "Links" || (m.messageType === "text" && /\bhttps?:\/\/[^\s]+/i.test(m.message))) &&
         (filter !== "Files" || m.messageType !== "text") &&
         [label(m), m.messageType, m.senderEmail].some(value => value.toLowerCase().includes(term))
     ).reverse()
@@ -50,8 +40,7 @@ export default function ChatTools({messages,stars,email,insert}:Props) {
     const [idea,setIdea] = useState("")
     const results = open && filter !== "Fun" ? findMessages(messages,stars,filter,query) : []
     function prompt() {
-        const choices = prompts.filter(p=>p!==idea)
-        setIdea(choices[Math.floor(Math.random()*choices.length)])
+        setIdea(nextPrompt(idea))
     }
     function jump(id:string) {
         movingFocus.current = true
@@ -74,7 +63,7 @@ export default function ChatTools({messages,stars,email,insert}:Props) {
                     filter==="Starred" ? "Stars stay in this browser. Guest stars last for this tab." : "Search this conversation by text, file name or email."}</DialogDescription>
             </div>
             <div className="tools-row">
-                {["All","Starred","Files","Fun"].map(tab=><button key={tab} aria-pressed={tab===filter}
+                {["All","Starred","Files","Links","Fun"].map(tab=><button key={tab} aria-pressed={tab===filter}
                     onClick={()=>setFilter(tab)}>{tab}</button>)}
             </div>
             {filter==="Fun" ? <>
@@ -90,7 +79,7 @@ export default function ChatTools({messages,stars,email,insert}:Props) {
                     onChange={e=>setQuery(e.target.value)}/>
                 <div className="tool-results">
                     {!results.length && <p role="status">{query.trim() ? "No matches in this view." : filter==="Starred" ?
-                        "Open a message’s ⋮ menu and choose Star message." : filter==="Files" ? "No shared files yet." : "No messages yet."}</p>}
+                        "Open a message’s ⋮ menu and choose Star message." : filter==="Links" ? "No links shared yet." : filter==="Files" ? "No shared files yet." : "No messages yet."}</p>}
                     {results.map(m=><button key={m._id} onClick={()=>jump(m._id)}>
                         <small>{stars.has(m._id) && <Star size={13} fill="currentColor"/>}
                             <span className="truncate">{m.senderEmail===email?"You":m.senderEmail}</span>

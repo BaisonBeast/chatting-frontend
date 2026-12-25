@@ -33,6 +33,7 @@ const API_URL = import.meta.env.VITE_API_URL;
 const Sidebar = () => {
     const { addChat, setUser, user, isInviteOpen, setInviteOpen } = useChatStore();
 
+    const [unreadOnly,setUnreadOnly] = useState(false);
     const [searchTerm, setSearchTerm] = useState<string>("");
     const [inviteEmail, setInviteEmail] = useState("");
     const [loading, setLoading] = useState<boolean>(false);
@@ -190,10 +191,14 @@ const Sidebar = () => {
                 <input type="search" aria-label="Search conversations" placeholder="Search conversations" value={searchTerm}
                     onChange={e=>setSearchTerm(e.target.value)}/>
             </label>
+            <div className="inbox-filter" role="group" aria-label="Conversation filter">
+                <button aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>All</button>
+                <button aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>Unread</button>
+            </div>
             <div className="directory">
-                <ChatList searchTerm={searchTerm}/>
-                <GroupList searchTerm={searchTerm}/>
-                <InviteList/>
+                <ChatList searchTerm={searchTerm} unreadOnly={unreadOnly}/>
+                <GroupList searchTerm={searchTerm} unreadOnly={unreadOnly}/>
+                <div hidden={unreadOnly}><InviteList/></div>
             </div>
 
             <footer>

@@ -16,12 +16,13 @@ import { API_ROUTES } from "@/utils/ApiRoutes";
 
 interface ChatListProps {
     searchTerm: string;
+    unreadOnly:boolean;
 }
 
-const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
+const ChatList: React.FC<ChatListProps> = ({ searchTerm, unreadOnly }) => {
     const {
         user,
-        onlineUsers,
+        onlineUsers, activity,
         chatList,
         setChatList,
         addChat,
@@ -70,7 +71,7 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
     }, [socket, user]);
 
     const filteredChats = chatList.filter((chat) =>
-        (chat.participant.username+" "+chat.participant.email)
+        (!unreadOnly || activity[chat.id]?.unread) && (chat.participant.username+" "+chat.participant.email)
             .toLowerCase()
             .includes(searchTerm.toLowerCase())
     );
@@ -97,13 +98,13 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm }) => {
         });
     }
 
-    return <Collapsible open={!!searchTerm || isChatListOpen} onOpenChange={setChatListOpen}>
+    return <Collapsible open={unreadOnly || !!searchTerm || isChatListOpen} onOpenChange={setChatListOpen}>
         <CollapsibleTrigger className="section-title">Chats {request.state==="ready" && <span>{filteredChats.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
         <CollapsibleContent>
             <DirectoryContent {...request} label="chats" rows={4}>
             {filteredChats.map(chat=><ThreadRow key={chat.id} id={chat.id} index={chatList.indexOf(chat)}
                 title={chat.participant.username} photo={chat.participant.profilePic} online={onlineUsers.includes(chat.participant.email)}/>)}
-            {!filteredChats.length && <p className="no-results">{searchTerm?"No matching chats":"No conversations yet"}</p>}
+            {!filteredChats.length && <p className="no-results">{searchTerm?"No matching chats":unreadOnly?"No unread chats":"No conversations yet"}</p>}
             </DirectoryContent>
         </CollapsibleContent>
     </Collapsible>;

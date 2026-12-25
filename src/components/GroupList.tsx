@@ -12,8 +12,8 @@ import { API_ROUTES } from "@/utils/ApiRoutes";
 import { useSocket } from "@/context/SocketContext";
 import { useToast } from "@/hooks/use-toast";
 
-const GroupList = ({searchTerm}:{searchTerm:string}) => {
-    const { groupList, setGroupList } = useChatStore();
+const GroupList = ({searchTerm,unreadOnly}:{searchTerm:string;unreadOnly:boolean}) => {
+    const { groupList, setGroupList, activity } = useChatStore();
     const [groupIsOpen, setGroupIsOpen] = useState(true);
 
     const { toast } = useToast();
@@ -37,14 +37,14 @@ const GroupList = ({searchTerm}:{searchTerm:string}) => {
         }
     }, [socket, groupList]);
 
-    const matches=groupList.filter(g=>g.groupName.toLowerCase().includes(searchTerm.toLowerCase()));
-    return <Collapsible open={!!searchTerm || groupIsOpen} onOpenChange={setGroupIsOpen}>
+    const matches=groupList.filter(g=>(!unreadOnly || activity[g._id]?.unread) && g.groupName.toLowerCase().includes(searchTerm.toLowerCase()));
+    return <Collapsible open={unreadOnly || !!searchTerm || groupIsOpen} onOpenChange={setGroupIsOpen}>
         <CollapsibleTrigger className="section-title">Groups {request.state==="ready" && <span>{matches.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
         <CollapsibleContent>
             <DirectoryContent {...request} label="groups" rows={2}>
             {matches.map(group=><ThreadRow key={group._id} id={group._id} index={groupList.indexOf(group)}
                 title={group.groupName} photo={group.groupIcon} members={group.participants.length}/>)}
-            {!matches.length && <p className="no-results">{searchTerm?"No matching groups":"No groups yet"}</p>}
+            {!matches.length && <p className="no-results">{searchTerm?"No matching groups":unreadOnly?"No unread groups":"No groups yet"}</p>}
             </DirectoryContent>
         </CollapsibleContent>
     </Collapsible>;

@@ -1,3 +1,5 @@
+import Tour from "./Tour";
+import {ArrowDown} from "lucide-react";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Moon,Sun,Pause,Play,Eye,EyeOff} from "lucide-react";
 
@@ -80,9 +82,12 @@ export function Lake({children}:{children?:ReactNode}){
 }
 
 export function AuthLayout({children}:{children:ReactNode}){
-    return <main className="entry">
+    return <main id="access"><div className="entry">
         <Lake><Brand/><div className="scene-caption">Still waters<span>●</span><small className="day-name">Dawn</small><small className="night-name">Midnight</small></div></Lake>
-        <section className="entry-panel"><ThemeSwitch/><div className="entry-inner">{children}</div></section>
+        <section className="entry-panel"><ThemeSwitch/><div className="entry-inner">{children}
+            <a className="tour-link" href="#discover">Explore Chizzel <ArrowDown size={16}/></a>
+        </div></section>
+    </div><Tour/>
     </main>;
 }
 
