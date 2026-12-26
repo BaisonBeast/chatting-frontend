@@ -1,3 +1,4 @@
+import Daybreak from "./Daybreak";
 import Games from "./Games";
 import {usePartner} from "@/hooks/usePartner";
 import { Brand, ThemeSwitch } from "./Atmosphere";
@@ -194,6 +195,7 @@ const Sidebar = () => {
             <div className="inbox-filter" role="group" aria-label="Conversation filter">
                 <button aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>All</button>
                 <button aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>Unread</button>
+                <Daybreak/>
             </div>
             <div className="directory">
                 <ChatList searchTerm={searchTerm} unreadOnly={unreadOnly}/>

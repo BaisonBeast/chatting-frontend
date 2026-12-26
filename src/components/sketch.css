@@ -1,0 +1,13 @@
+.daybreak .db-tabs button {padding-inline:5px;min-width:0}
+.sketch {display:grid;gap:12px;min-width:0}
+.sketch-palette,.sketch-settings,.sketch-tools,.sketch button {display:flex;align-items:center;justify-content:center;gap:6px}
+.sketch button {font-size:12px;font-weight:700;border-radius:22px;background:var(--wash);height:36px;min-width:36px}
+.sketch .sketch-palette button {width:clamp(27px,8vw,34px);min-width:0;height:auto;aspect-ratio:1}
+.sketch-palette button:not(:last-child) {color:white}
+.sketch-palette button[aria-pressed=true] {outline:2px solid var(--ink);outline-offset:2px}
+.sketch-settings input {flex:1;min-width:0;accent-color:var(--accent)}
+.sketch-settings button,.sketch-tools button:last-child {padding-inline:12px}
+.sketch-settings button[aria-pressed=true] {color:var(--accent);background:var(--hint)}
+.sketch-paper {width:min(100%,max(202px,40dvh),360px);aspect-ratio:1;justify-self:center;touch-action:none;user-select:none;cursor:crosshair;border-radius:14px;box-shadow:inset 0 0 0 1px #35261a20}
+.sketch-tools button:last-child {background:var(--ink);color:var(--paper)}
+.sketch button:disabled {opacity:.4}

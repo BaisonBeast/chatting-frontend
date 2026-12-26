@@ -1,3 +1,4 @@
+import {usePins} from "@/hooks/useLocalList";
 import {DirectoryContent,useDirectory} from "./Loading";
 import ThreadRow from "./ThreadRow";
 import React, { useEffect, useCallback } from "react";
@@ -35,6 +36,7 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm, unreadOnly }) => {
     const receive = useCallback((items:any[])=>{
         if(user?.email) setChatList(getOtherParticipants(items,user.email));
     },[setChatList,user?.email]);
+    const {pins,toggle} = usePins("chat");
     const request = useDirectory(API_ROUTES.CHAT.GET_ALL_CHATS,receive,user?.email);
 
     useEffect(() => {
@@ -98,11 +100,12 @@ const ChatList: React.FC<ChatListProps> = ({ searchTerm, unreadOnly }) => {
         });
     }
 
+    filteredChats.sort((a,b)=>Number(pins.has(b.id))-Number(pins.has(a.id)));
     return <Collapsible open={unreadOnly || !!searchTerm || isChatListOpen} onOpenChange={setChatListOpen}>
         <CollapsibleTrigger className="section-title">Chats {request.state==="ready" && <span>{filteredChats.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
         <CollapsibleContent>
             <DirectoryContent {...request} label="chats" rows={4}>
-            {filteredChats.map(chat=><ThreadRow key={chat.id} id={chat.id} index={chatList.indexOf(chat)}
+            {filteredChats.map(chat=><ThreadRow pinned={pins.has(chat.id)} togglePin={toggle} key={chat.id} id={chat.id} index={chatList.indexOf(chat)}
                 title={chat.participant.username} photo={chat.participant.profilePic} online={onlineUsers.includes(chat.participant.email)}/>)}
             {!filteredChats.length && <p className="no-results">{searchTerm?"No matching chats":unreadOnly?"No unread chats":"No conversations yet"}</p>}
             </DirectoryContent>

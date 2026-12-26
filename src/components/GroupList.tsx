@@ -1,3 +1,4 @@
+import {usePins} from "@/hooks/useLocalList";
 import {DirectoryContent,useDirectory} from "./Loading";
 import ThreadRow from "./ThreadRow";
 import {
@@ -19,6 +20,7 @@ const GroupList = ({searchTerm,unreadOnly}:{searchTerm:string;unreadOnly:boolean
     const { toast } = useToast();
     const { socket } = useSocket();
 
+    const {pins,toggle} = usePins("group");
     const request = useDirectory(API_ROUTES.GROUP.GET_ALL,setGroupList);
 
     useEffect(() => {
@@ -38,11 +40,12 @@ const GroupList = ({searchTerm,unreadOnly}:{searchTerm:string;unreadOnly:boolean
     }, [socket, groupList]);
 
     const matches=groupList.filter(g=>(!unreadOnly || activity[g._id]?.unread) && g.groupName.toLowerCase().includes(searchTerm.toLowerCase()));
+    matches.sort((a,b)=>Number(pins.has(b._id))-Number(pins.has(a._id)));
     return <Collapsible open={unreadOnly || !!searchTerm || groupIsOpen} onOpenChange={setGroupIsOpen}>
         <CollapsibleTrigger className="section-title">Groups {request.state==="ready" && <span>{matches.length}</span>}<IoIosArrowDown/></CollapsibleTrigger>
         <CollapsibleContent>
             <DirectoryContent {...request} label="groups" rows={2}>
-            {matches.map(group=><ThreadRow key={group._id} id={group._id} index={groupList.indexOf(group)}
+            {matches.map(group=><ThreadRow pinned={pins.has(group._id)} togglePin={toggle} key={group._id} id={group._id} index={groupList.indexOf(group)}
                 title={group.groupName} photo={group.groupIcon} members={group.participants.length}/>)}
             {!matches.length && <p className="no-results">{searchTerm?"No matching groups":unreadOnly?"No unread groups":"No groups yet"}</p>}
             </DirectoryContent>

@@ -1,0 +1,19 @@
+.sticker-picker[role=dialog] {width:min(352px,calc(100vw - 24px));padding:12px;border-radius:22px;max-height:min(64dvh,var(--radix-popover-content-available-height));overflow:auto;overscroll-behavior:contain}
+.sticker-picker header {display:flex;align-items:center;justify-content:space-between;padding:3px 5px 9px;font-size:15px}
+.sticker-picker small {color:var(--quiet)}
+.sticker-picker>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sticker-picker button {background:var(--wash);border-radius:16px;padding:3px;aspect-ratio:1}
+.sticker-picker button:hover {background:var(--hint)}
+.sticker-picker button:disabled {opacity:.65}
+@media(prefers-reduced-motion:no-preference){
+ .sticker-picker img {transition:transform .2s ease-out}
+ .sticker-picker button:hover img {transform:rotate(-6deg) scale(1.12)}
+}
+.history .bubble.sticker-message {background:transparent;color:var(--ink);padding:0;border:none;box-shadow:none}
+.sticker-message img {width:clamp(110px,24vw,152px);aspect-ratio:1;object-fit:contain}
+.sticker-message .stamp {background:var(--panel);border-radius:12px;width:fit-content;padding:2px 8px;opacity:1;margin-left:auto}
+@media(max-width:389px){
+ .composer button.icon-tool,.composer button[title=Attach] {min-width:32px;padding:5px}
+ .composer .send {width:34px;height:34px}
+ .composer textarea {margin-inline:2px}
+}

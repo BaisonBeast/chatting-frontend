@@ -1,3 +1,4 @@
+import Daybreak from "./Daybreak";
 import {useState} from "react"
 import {useLocation, Link} from "react-router-dom"
 import {ArrowUpRight, ArrowUp, FileText, MessagesSquare, Search, Shuffle, Video, Mic, PhoneOff, Star, Plus, Sun, Moon, Asterisk, CheckCheck} from "lucide-react"
@@ -13,10 +14,11 @@ const chapters = [
 const questions = [
     ["Can I try Chizzel on my own?", "Choose Continue as guest on the sign-in page. Open your test partner in a second tab to try both sides of a conversation or a call. You’ll also have a group called Guest lounge."],
     ["What happens when I close a guest tab?", "Guest access ends when you close the tab. Messages and uploads remain on the server. Use sample content to try it out, and create an account for conversations you want to return to."],
-    ["What can I do with a message?", "Use the message menu to like, star or copy text. You can edit your own text and delete your own messages. The composer also supports emoji and voice dictation in supported browsers."],
-    ["How do I keep up with a busy inbox?", "Use Unread to see chats and groups with new messages received during this session. Switch conversations without losing your draft. Stars stay in this browser, or in this tab for guests."],
+    ["What can I do with a message?", "Use the message menu to like, star or copy text. You can edit your own text and delete your own messages. Tap the sticker icon beside emoji to send a sticker instantly without losing your draft. The composer also supports emoji and voice dictation in supported browsers."],
+    ["How do I keep up with a busy inbox?", "Pin a chat or group to keep it at the top of its list. Unread shows new activity from this session. While you read older messages, a button counts new arrivals and takes you back to the latest message."],
+    ["Can I reuse a reply?", "Open the magnifying glass in a chat and choose Replies. Save a phrase, then select it to add it to your draft without sending. Replies, pins and stars stay in this browser, or just this tab for guests."],
     ["Can I change the look?", "Use the sun and moon switch for light or dark mode. The mountain button in a chat toggles the wallpaper. You can pause the moving lake on the welcome screen."],
-    ["Do I need an account for games?", "All three games below run in your browser. You can play solo here or open the gamepad beside Messages while you wait for a reply."]
+    ["Do I need an account for games?", "All six games run in your browser. You can play solo here or open the gamepad beside Messages while you wait for a reply."]
 ]
 
 function Preview({page}:{page:number}){
@@ -75,7 +77,7 @@ export default function Tour(){
                 <article>
                     <div className="game-art" aria-hidden="true"><span><Moon/></span><span><Sun/></span><span><Moon/></span></div>
                     <h3>Got a minute?</h3>
-                    <p>Match pairs in Memory, take on the computer in Tic-Tac-Toe or solve Lights Out.</p>
+                    <p>Duel a knight, dodge Snapjaw or catch fireflies with your finger in AR. You can also play Memory, Tic-Tac-Toe and Lights Out.</p>
                     <Games/>
                 </article>
                 <article>
@@ -86,6 +88,11 @@ export default function Tour(){
                 </article>
             </div>
             <p className="tour-tip">In a chat, open Search → Fun to add a question, a dice roll or a coin flip to your draft.</p>
+            <div className="tour-break">
+                <div><h3>Take a moment for yourself.</h3>
+                <p>Trace today’s trail, set a focus timer, jot down a thought or draw a kaleidoscope. Open Daybreak here or beside Unread in your inbox.</p></div>
+                <Daybreak/>
+            </div>
         </section>
         <section id="questions">
             <h2>Good to know.</h2>

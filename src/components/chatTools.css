@@ -15,3 +15,23 @@
 .bubble .stamp svg {display:inline;vertical-align:middle;margin-right:5px}
 @media(max-width:520px){.chat-head>div:last-child{gap:0;flex-shrink:0}.chat-head h2{max-width:calc(100vw - 275px)}}
 @media(max-width:380px){.chat-head .w-10{display:none}.chat-head h2{max-width:calc(100vw - 223px)}}
+.thread-line {display:flex;align-items:center}
+.thread-line .person {flex:1;gap:9px}
+.pin-thread {display:grid;place-items:center;width:34px;height:38px;flex:none;color:var(--quiet);border-radius:14px}
+.pin-thread:hover,.pin-thread[aria-pressed=true] {color:var(--accent);background:var(--hint)}
+@media(hover:hover) {
+    .pin-thread[aria-pressed=false] {opacity:0}
+    .thread-line:is(:hover,:focus-within) .pin-thread {opacity:1}
+}
+.quick-replies form,.reply-line,.reply-line button {display:flex;align-items:center;gap:8px}
+.quick-replies form {margin-bottom:10px}
+.quick-replies input {flex:1;min-width:0}
+.quick-replies .add-idea {flex:none;padding:11px 16px}
+.quick-replies .add-idea:disabled {opacity:.5}
+.reply-line button:first-child {flex:1;min-width:0;justify-content:space-between}
+.reply-line button:last-child {width:auto;color:var(--quiet)}
+.reply-line svg {flex:none}
+.jump-latest {position:absolute;right:0;bottom:calc(100% + 10px);display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:24px;background:var(--ink);color:var(--paper);padding:10px 15px;box-shadow:0 4px 16px #0002}
+@media(max-width:445px) {
+    .chat-tools>.tools-row:has(button:nth-child(6)) {display:grid;grid-template-columns:repeat(3,1fr)}
+}

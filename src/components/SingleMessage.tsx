@@ -1,3 +1,4 @@
+import {stickerName} from "./stickers";
 import React, { useState } from "react";
 import {
     Popover,
@@ -47,6 +48,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id, starred, tog
     )?.username;
 
     // Determine message styling based on sender
+    const sticker = !message.isDeleted && message.messageType==="image" ? stickerName(message.fileName) : undefined;
     const isOwnMessage = message.senderEmail === user?.email;
     const messageStyles = isOwnMessage ? "mine" : "theirs";
     // Handle message delete
@@ -134,7 +136,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id, starred, tog
     return (
         <div
             key={id} id={"message-"+message._id} tabIndex={-1}
-            className={`bubble ${messageStyles}`}
+            className={`bubble ${messageStyles} ${sticker?"sticker-message":""}`}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
@@ -150,7 +152,7 @@ const SingleMessage: React.FC<SingleMessageProps> = ({ message, id, starred, tog
                         {message.messageType === "image" ? (
                             <img
                                 src={message.message}
-                                alt="Attachment"
+                                alt={sticker ? sticker+" sticker" : "Attachment"}
                                 className="rounded-lg max-w-full h-auto cursor-pointer"
                                 onClick={() => window.open(message.message, "_blank")}
                             />

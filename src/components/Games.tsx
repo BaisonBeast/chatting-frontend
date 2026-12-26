@@ -1,13 +1,17 @@
+import {Knight,Snapjaw,Fireflies} from "./FingerGames"
 import {useEffect, useState} from "react"
-import {ArrowLeft, ChevronRight, Gamepad2, Grid3X3, Layers, Lightbulb, RotateCcw, Moon, Sun, Leaf, Flame, Snowflake, Cloud} from "lucide-react"
+import {Swords,Camera,ScanLine,ArrowLeft, ChevronRight, Gamepad2, Grid3X3, Layers, Lightbulb, RotateCcw, Moon, Sun, Leaf, Flame, Snowflake, Cloud} from "lucide-react"
 import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger} from "./ui/dialog"
 import {playTurn, puzzle, shuffle, toggleLights, winningLine} from "./gameRules"
 import "./games.css"
 
 const games = [
+    {title:"Knight Duel · AR",hint:"Swipe through the knight twice to break his shield, then strike again. Point at him to parry or dodge the red ring. Move out of view to pause.",icon:Swords,Board:Knight},
     {title:"Memory", hint:"Find six matching pairs.", icon:Layers, Board:Memory},
     {title:"Tic-Tac-Toe", hint:"Play against the computer. You’re X.", icon:Grid3X3, Board:Crosses},
-    {title:"Lights Out", hint:"Turn off every light. Each tap flips a tile and its direct neighbors.", icon:Lightbulb, Board:Lights}
+    {title:"Lights Out", hint:"Turn off every light. Each tap flips a tile and its direct neighbors.", icon:Lightbulb, Board:Lights},
+    {title:"Snapjaw · AR",hint:"Let the creature spot your finger. When the red ring appears, move away before it bites. Three bites end the round.",icon:Camera,Board:Snapjaw},
+    {title:"Firefly Hunt · AR",hint:"Touch glowing fireflies with your fingertip. Catch as many as you can in 30 seconds.",icon:ScanLine,Board:Fireflies}
 ]
 
 export default function Games({compact=false}:{compact?:boolean}) {
@@ -17,7 +21,7 @@ export default function Games({compact=false}:{compact?:boolean}) {
         <DialogTrigger className="play-games" title="Play games" aria-label="Play games">
             <Gamepad2 size={19}/>{!compact && "Play games"}
         </DialogTrigger>
-        <DialogContent className="arcade">
+        <DialogContent className={game?.Board===Knight?"arcade duel":"arcade"}>
             {game && <button className="games-back" onClick={()=>choose(undefined)}><ArrowLeft size={16}/> All games</button>}
             <div>
                 <DialogTitle className="game-title">{game?.title ?? "Quick games"}</DialogTitle>
@@ -25,7 +29,7 @@ export default function Games({compact=false}:{compact?:boolean}) {
             </div>
             {game ? <>
                 <game.Board key={round}/>
-                <button className="game-reset" onClick={()=>restart(r=>r+1)}><RotateCcw size={15}/> New round</button>
+                {game.Board!==Knight && game.Board!==Snapjaw && game.Board!==Fireflies && <button className="game-reset" onClick={()=>restart(r=>r+1)}><RotateCcw size={15}/> New round</button>}
             </> : <div>{games.map(item=>
                 <button className="game-choice" key={item.title} onClick={()=>choose(item)}>
                     <item.icon size={24}/>{item.title}<ChevronRight size={17}/>

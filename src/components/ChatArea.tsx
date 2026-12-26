@@ -1,3 +1,5 @@
+import StickerPicker from "./StickerPicker";
+import {ArrowDown} from "lucide-react";
 import {ThreadSkeleton} from "./Loading";
 import ChatTools, {appendIdea} from "./ChatTools";
 import { Fragment } from "react";
@@ -122,12 +124,32 @@ const ChatArea = () => {
         };
     },[socket,call]);
 
-    useEffect(() => {
+    const following = useRef(true);
+    const [away,setAway] = useState(false);
+    const [pending,setPending] = useState(0);
+    function trackPosition(){
         const list=containerRef.current;
-        if(list && chatId) list.scrollTop=list.scrollHeight;
-    }, [messages.length,chatId,loaded]);
+        if(!list) return;
+        following.current = list.scrollHeight-list.scrollTop-list.clientHeight < 48;
+        setAway(!following.current);
+        if(following.current) setPending(0);
+    }
+    function jumpToLatest(){
+        const list=containerRef.current;
+        if(list) list.scrollTop=list.scrollHeight;
+        following.current=true;
+        setAway(false);
+        setPending(0);
+    }
+    const newest = messages.at(-1);
+    useEffect(()=>{
+        if(chatId && loaded===chatId && following.current) jumpToLatest();
+    },[newest?._id,chatId,loaded]);
 
     useEffect(()=>{
+        following.current=true;
+        setPending(0);
+        setAway(false);
         setShowEmojiPicker(false);
         setShowCrossIcon(false);
         setShowDeleteConfirm(false);
@@ -157,7 +179,11 @@ const ChatArea = () => {
         if (!socket) return;
         const receive=({chatId:id,message}:{chatId:string;message:Message})=>{
             remember(id,message,id!==chatId && message.senderEmail!==user?.email);
-            if(id===chatId && !useChatStore.getState().messages.some(m=>m._id===message._id))addMessage(message);
+            if(id===chatId && !useChatStore.getState().messages.some(m=>m._id===message._id)){
+                if(message.senderEmail===user?.email) following.current=true;
+                else if(!following.current) setPending(count=>count+1);
+                addMessage(message);
+            }
         };
         const remove=(data:{message:string;chatId:string})=>{
             toast({title:"Chat removed",description:data.message});
@@ -285,27 +311,21 @@ const ChatArea = () => {
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
 
+    const uploadAttachment = async (file:File,type:string) => {
+        const formData = new FormData();
+        formData.append("messageFile",file);
+        formData.append("message",file.name);
+        formData.append("loggedInUser", user?.email || "");
+        formData.append("otherSideUser", selectedChatType === "chat" ? chatList[selectedChat].participant.email : "");
+        formData.append("messageType",type);
+        await axios.post(API_ROUTES.MESSAGES.NEW_MESSAGE+"/"+chatId,formData);
+    };
+
     const handleSendFile = async () => {
         if (!selectedFile) return;
         setIsUploading(true);
-
-        const formData = new FormData();
-        formData.append("messageFile", selectedFile);
-        formData.append("message", selectedFile.name);
-        formData.append("loggedInUser", user?.email || "");
-        formData.append("otherSideUser", selectedChatType === "chat" ? chatList[selectedChat].participant.email : "");
-        formData.append("messageType", fileType);
-
         try {
-            await axios.post(
-                `${API_ROUTES.MESSAGES.NEW_MESSAGE}/${chatId}`,
-                formData,
-                {
-                    headers: {
-                        "Content-Type": "multipart/form-data",
-                    },
-                }
-            );
+            await uploadAttachment(selectedFile,fileType);
             handleCancelUpload(); // Reset state on success
         } catch (err: any) {
             toast({
@@ -502,7 +522,8 @@ const ChatArea = () => {
             {isPartner && messages.length>0 && !connectedPartner &&
                 <button className="partner-link" onClick={openPartner}>Open test partner ↗</button>}
             <div className="history" data-tint={user?.background}
-                ref={containerRef}
+                ref={containerRef} onScroll={trackPosition}
+                onLoadCapture={()=>{if(following.current && chatId) jumpToLatest()}}
             >
                 {selectedChat !== -1 ? (
                     failed ? <div className="start-thread">Couldn’t load messages<button onClick={()=>setRetry(n=>n+1)}>Retry</button></div> :
@@ -525,6 +546,9 @@ const ChatArea = () => {
             </div>
             {selectedChat !== -1 && (
                 <footer className="composer">
+                    {away && <button className="jump-latest" onClick={jumpToLatest} aria-live="polite">
+                        <ArrowDown size={15}/>{pending ? pending+" new message"+(pending===1?"":"s") : "Latest"}
+                    </button>}
                     {/* Attachment Popover */}
                     {selectedChat !== -1 ? (
                         <Popover>
@@ -567,6 +591,8 @@ const ChatArea = () => {
                         onClick={()=>{setShowEmojiPicker(!showEmojiPicker);setShowCrossIcon(!showEmojiPicker)}}>
                         <Smile size={20}/>
                     </button>
+                    <StickerPicker key={chatId} send={file=>uploadAttachment(file,"image")}
+                        onOpen={()=>{setShowEmojiPicker(false);setShowCrossIcon(false)}}/>
                     <div className="emoji-container">
                         {showCrossIcon && (
                             <AiOutlineClose
@@ -592,7 +618,7 @@ const ChatArea = () => {
                             />
                         )}
                     </div>
-                    {!!suggestionsToShow.length && <div className="suggestions">
+                    {!away && !!suggestionsToShow.length && <div className="suggestions">
                         {suggestionsToShow.map((suggestion,index)=><button key={index} onClick={()=>{
                             setNewMessage(newMessage.trimEnd()+(newMessage.trim()?" ":"")+suggestion);
                             inputRef.current?.focus();
